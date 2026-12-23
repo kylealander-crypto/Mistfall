@@ -15,6 +15,7 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
     static final String HOME = "https://kylealander-crypto.github.io/Mistfall/";
     WebView web;
+    SaveFiles files;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -42,10 +43,14 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        files = new SaveFiles(this, web);
+        web.setWebChromeClient(files);
+        web.addJavascriptInterface(files, "MistfallFiles"); // only the game's own site ever loads in this window
         setContentView(web);
         if (state != null) web.restoreState(state); else web.loadUrl(HOME);
     }
 
+    @Override protected void onActivityResult(int req, int res, Intent data) { super.onActivityResult(req, res, data); files.result(req, res, data); }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
     @Override protected void onPause() { super.onPause(); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
