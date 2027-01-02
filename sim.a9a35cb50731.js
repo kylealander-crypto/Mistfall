@@ -6504,6 +6504,15 @@ var fl=st.player.bld.forge||0;
 return master?[0,50,35 + fl,15 + fl*0.5]:[55 - fl,32,10 + fl*0.5,3 + fl*0.25];
 };
 S.gearName=function(g){var SE=G.GEAR_SETS[g.set];return SE?SE.items[G.GEAR_SLOTS.indexOf(g.slot)]:G.GEAR_SLOT[g.slot].n;};
+G.ARMORY=120;
+S.armoryFit=function(st){
+var P=st.player,n=0,sc=function(g){return S.things&&S.things.score?S.things.score(g):(g.tier||0)*10 +(g.rar||0)*4;};
+while(P.armory.length > G.ARMORY){
+var w=null,ws=0;P.armory.forEach(function(g){var v;if(g.hl)return;v=sc(g);if(!w||v < ws||v===ws&&g.id < w.id){w=g;ws=v;}});
+if(!w)break;if(!A.salvageGear(st,{item:w.id}).ok)break;n++;
+}
+return n;
+};
 A.forgeGear=function(st,a){
 var P=cmdP(st),fl=P.bld.forge||0,slot=a.slot,tier=+a.tier||1,set=a.set||'ashen';
 if(!fl)return no('Build a Forge first.');
@@ -6513,7 +6522,7 @@ var T0=G.GEAR_TIERS[tier];if(!T0)return no('Unknown tier.');
 if(fl < T0.forge)return no(T0.n + ' gear needs Forge level ' + T0.forge + '.');
 var c=a.cid?cmdById(st,a.cid):null;
 if(a.cid&&!c)return no('No such commander.');
-if(!c&&P.armory.length >=40)return no('The armory is full. Salvage something first.');
+if(!c&&P.armory.length >=G.ARMORY)return no('The armory is full. Salvage something first.');
 var cost=S.gearCost(slot,tier,a.master);
 if(!S.canAfford(st,cost))return no('Forging costs ' + resStr(cost)+ '.');
 S.pay(st,cost);
@@ -6521,7 +6530,7 @@ var odds=S.gearOdds(st,a.master),tot=odds[0]+ odds[1]+ odds[2]+ odds[3],x=R(st)*
 for(var r=3;r >=0;r--){acc +=odds[r];if(x < acc){rar=r;break;}}
 var g=mkGear(st,slot,tier,rar,set),nm=G.RARITY[rar]+ ' ' + T0.n + ' ' + S.gearName(g);
 if(c){
-if(c.gear[slot]){if(P.armory.length < 40)P.armory.push(c.gear[slot]);}
+if(c.gear[slot]){if(P.armory.length < G.ARMORY)P.armory.push(c.gear[slot]);}
 c.gear[slot]=g;
 return ok(c.name + ' takes the ' + nm + '.',g);
 }
@@ -6540,7 +6549,7 @@ return ok(c.name + ' equips the ' + S.gearName(g)+ '.',g);
 A.unequipGear=function(st,a){
 var P=cmdP(st),c=cmdById(st,a.cid);if(!c)return no('No such commander.');
 var g=c.gear[a.slot];if(!g)return no('Nothing equipped there.');
-if(P.armory.length >=40)return no('The armory is full.');
+if(P.armory.length >=G.ARMORY)return no('The armory is full.');
 delete c.gear[a.slot];P.armory.push(g);
 return ok('Moved to the armory.',g);
 };
@@ -11517,6 +11526,121 @@ S.phases.closedVotes=closedVotes;
 S.towerInfo=towerInfo;S.councilView=councilView;S.apocInfo=apocInfo;S.epilogue=S.phases.epilogue;
 if(G.onScale)G.onScale.push(function(){WS=G.WS||1;RING_BANDS[0][0]=200*WS;RING_BANDS[0][1]=320*WS;RING_BANDS[1][0]=320*WS;RING_BANDS[1][1]=470*WS;RING_BANDS[2][0]=470*WS;RING_BANDS[2][1]=640*WS;});
 })(typeof Sim !=='undefined'?Sim:(globalThis.Sim={}));
+
+/* ===== items_ages.js ===== */
+(function(){
+if(typeof G==='undefined'||!G.ITEMS)return;
+var I=G.ITEMS,L=I.LIST,O=I.ORDER,NEW=I.NEW=[],AG=I.AGES=['mist','isle','newage','thorns','ground','sky','mirror'];
+I.AGE_N={isle:'the Hollow Isle',newage:'the New Age',thorns:'the Age of Thorns',ground:'the Hungry Ground',sky:'the Sky Saga',mirror:'the Waking Age'};
+var BN={gather:'Gathering speed',atk:'Troop attack',def:'Troop defense',speed:'March speed',cap:'March size',train:'Training speed',build:'Construction speed',prod:'Everything your land makes',study:'Research speed',sea:'Strength of your fleets',sky:'Strength of your airships'};
+Object.assign(I.BOOST_NAMES,{prod:'Production',study:'Research speed',sea:'Fleets',sky:'Airships'});Object.assign(I.BOOST_CAP,{prod:0.75,study:0.75,sea:0.3,sky:0.3});
+function hrs(h){return h < 48?h + ' hours':h / 24 + ' days';}
+function add(age,k,n,cat,rar,gold,d,fx,o){L[k]=Object.assign({k:k,n:n,cat:cat,rar:rar,ic:'x:' + k,d:d,gold:gold,age:age,fx:fx},o||{});O.push(k);NEW.push(k);}
+function boost(age,k,n,rar,gold,flavor,b,v,h){add(age,k,n,'boost',rar,gold,flavor + ' ' +(b==='antiscout'?'Enemy scouts are turned back for ' + hrs(h)+ '.':b==='counterscout'?'Your people catch enemy scouts for ' + hrs(h)+ ' and report who sent them.':b==='diplo'?'Treaties and diplomacy succeed ' + Math.round(v*100)+ '% more often for ' + hrs(h)+ '.':BN[b]+ ' +' + Math.round(v*100)+ '% for ' + hrs(h)+ '.'),{t:'boost',b:b,v:v,h:h});L[k].e=L[k].d.slice(flavor.length + 1);}
+function look(age,k,n,rar,gold,slot,v,d){add(age,k,n,'lux',rar,gold,d,{t:'lux',slot:slot,v:v});}
+function title(age,k,v,rar,gold){look(age,k,'Title Scroll: ' + v,rar,gold,'title',v,'Shown beside your name on your profile.');}
+function moral(age,k,n,rar,gold,flavor,v,b,bv,h){add(age,k,n,'lux',rar,gold,flavor + ' Morale +' + v +(b?' and ' + BN[b].toLowerCase()+ ' +' + Math.round(bv*100)+ '% for ' + hrs(h):'')+ '.',b?{t:'morale',v:v,b:b,bv:bv,h:h}:{t:'morale',v:v});L[k].e=L[k].d.slice(flavor.length + 1);}
+function box(age,k,n,rar,gold,items){add(age,k,n,'case',rar,gold,'Written on the lid: ' + Object.keys(items).map(function(i){return items[i]+ ' x ' + L[i].n;}).join(', ')+ '. Exactly that is inside.',{t:'bundle',items:items});}
+I.CATS.push(['aid','Help'],['case','Cases']);I.KW.case='case bundle set crate wagon';I.KW.aid='help heal wounded surgeon soldiers troops trust';
+G.MARKET.TABS.unshift(['new','New',[]]);G.MARKET.TABS.push(['aid','Help and cases',['aid','case']]);
+var Q={u:['Speedup','Shortens any queue: building, research, training or healing.',1],b:['Building Speedup','Shortens a building upgrade.',0.8],r:['Research Speedup','Shortens research in the lab.',0.8],t:['Training Speedup','Shortens troop training or troop upgrades.',0.8]};
+[['u',4320],['u',10080],['b',4320],['r',4320],['t',4320]].forEach(function(x){var d=x[1]/ 1440;add('isle','s' + x[0]+ x[1],Q[x[0]][0]+ ' ' + d + 'd','speed',d > 3?4:3,Math.round(6*Math.pow(x[1],0.85)*Q[x[0]][2]),Q[x[0]][1]+ ' Takes ' + d + ' days off the time left.',{t:'speed',q:x[0],m:x[1]},{ic:'hourglass'});});
+[['dayFood','A Day of Harvests','food','farms',400],['dayWood','A Day of Timber','wood','sawmills',400],['dayStone','A Day of Stone','stone','quarries',500],['dayIron','A Day of Iron','iron','mines',700]].forEach(function(p){add('isle',p[0],p[1],'res',2,p[4],'As much ' + p[2]+ ' as your own ' + p[3]+ ' make in a whole day, today. It grows as your land grows.',{t:'prod',r:p[2],h:24});});
+add('isle','dayAll','A Day of Everything','res',2,1900,'A whole day of your own land on one long row of carts: food, timber, stone and iron. It grows as your land grows.',{t:'prod',r:'all',h:24});
+add('isle','weekAll','A Week of Everything','res',3,11000,'Seven days of your own land at once: food, timber, stone and iron. The quartermaster has asked for a bigger quartermaster.',{t:'prod',r:'all',h:168});
+boost('isle','prod25','Full Carts',1,700,'New axles, rested oxen, and nobody takes the long way.','prod',0.25,24);
+boost('isle','prod50','The Good Year',2,1500,'The rain came when it was asked.','prod',0.5,24);
+boost('isle','study25','Candles for the Scholars',1,480,'They read longer when they can see the page.','study',0.25,8);
+boost('isle','study50','The Quiet Library',2,1000,'A sign on the door, and a librarian who means it.','study',0.5,8);
+add('isle','surgeon','The Surgeons\' Wagon','aid',2,2200,'Nine surgeons, clean linen and boiled knives. Every wounded soldier in your hospital is back on his feet at once.',{t:'heal'});
+add('isle','tome4','The Long Campaign','cmd',3,7000,'Forty years of war, written down by somebody who was there. A commander of your choice gains 100,000 experience.',{t:'tome',xp:100000});
+add('isle','tomeAll','An Evening with the Old Captains','cmd',3,4500,'They talk until the candles are gone, and everybody listens. Every commander you have gains 5,000 experience.',{t:'tomeAll',xp:5000});
+add('isle','cmdToken20','Chest of Tokens','cmd',3,5000,'Adds twenty commander tokens.',{t:'ctok',n:20});
+boost('isle','wardChip','Chip of Wardstone',2,1100,'Small, gray, and the dark does not like it.','def',0.15,24);
+boost('isle','saltMap','Map of the Salt Road',2,900,'Drawn by a man who walked it at low tide, twice.','speed',0.35,24);
+boost('isle','drownBell','The Drowned Bell',3,1600,'It rings under water. Anybody who creeps toward your walls hears it and thinks again.','antiscout',1,72);
+look('isle','banAsh','Ash Banners',2,1200,'banner','ash','Gray cloth with a pale ring, as they hung over the landing on the Isle.');
+title('isle','titleShore','of the Hollow Shore',2,1500);
+box('isle','caseIsle','The Landing Party\'s Chest',3,4200,{wardChip:2,saltMap:1,surgeon:1,dayAll:1});
+boost('newage','grapeshot','Barrels of Grapeshot',2,1300,'For the kind of conversation that has to be short.','atk',0.15,24);
+boost('newage','sailcloth','New Sailcloth',1,800,'White for about a week.','sea',0.1,24);
+boost('newage','copper','Copper Sheathing',2,1700,'The worms have moved to another navy.','sea',0.2,24);
+boost('newage','drillbook','The Line Drill Manual',2,1500,'Ninety pages on how to stand in a row. It works.','train',0.35,24);
+boost('newage','surveychain','The Surveyor\'s Chain',2,1500,'Now the walls meet where they were meant to meet.','build',0.35,24);
+boost('newage','coffee','Coffee from Overseas',2,1500,'The university has asked where this was all its life.','study',0.35,24);
+boost('newage','spyglass','The Admiral\'s Spyglass',3,1500,'He could count the buttons on a man two hills away.','counterscout',1,72);
+moral('newage','rum','The Captain\'s Rum',1,800,'One cup each. The captain counts.',20,'sea',0.05,12);
+moral('newage','bottleship','Ship in a Bottle',1,500,'The whole quay stands around it and asks how she got in.',10);
+add('newage','press','The Printing Press','aid',3,5000,'A page in every house about what you did this year, and all of it true. Your people trust their ruler more (+2, once a day). Without a throne your good name rises instead.',{t:'trust',v:2});
+add('newage','volunteers','A Company of Volunteers','aid',3,6000,'They heard the drum and left the plow standing. Soldiers of your best kind join you: a tenth of a full march.',{t:'troops',f:0.1},{xo:'tm'});
+look('newage','banNavy','Banners of the Fleet',2,1500,'banner','navy','Deep blue with a white anchor, over every gate.');
+look('newage','skinHarbor','Whitewashed Harbor',3,3200,'skin','harbor','Your town in white lime and sea light, as the ports paint themselves.');
+look('newage','frameRope','Rope and Brass Frame',2,1400,'frame','rope','A ring of ship\'s rope around your crest.');
+title('newage','titleNavig','the Navigator',2,1800);
+box('newage','casePowder','The Powder Wagon',3,5200,{grapeshot:2,drillbook:2,st1440:1,surgeon:1});
+boost('thorns','barksteel','Barksteel Plates',2,1700,'It grew back over the dents by itself.','def',0.2,24);
+boost('thorns','rootboots','Boots of the Root Roads',2,1700,'The path moves a little, and it is on your side.','speed',0.5,24);
+boost('thorns','manners','Axes with Good Manners',2,1900,'They ask the tree first. It turns out most trees say yes.','gather',1,48);
+boost('thorns','fireflies','Jar of Fireflies',2,1300,'They light up when a stranger comes near. Strangers hate that.','antiscout',1,48);
+boost('thorns','greenletter','A Letter Written on a Leaf',3,3600,'It is still growing, and it is very polite.','diplo',0.1,72);
+boost('thorns','greenrain','Green Rain',3,2600,'It falls once, and the fields remember it for two days.','prod',0.5,48);
+boost('thorns','graftoars','Grafted Oars',2,1900,'They still think they are branches, and row with the wind.','sea',0.2,36);
+moral('thorns','honey','Thorn Honey',2,1200,'Dark, strong, and worth the scratches.',30,'def',0.05,12);
+look('thorns','banLeaf','Leaf Banners',2,1700,'banner','leaf','Green cloth with a silver leaf. Some of them have buds.');
+look('thorns','skinGrove','The Overgrown Town',3,3600,'skin','grove','Ivy on every roof and moss on every stair. It looks as if the forest had moved in and paid rent.');
+look('thorns','wallHedge','The Living Hedge',3,3000,'wall','hedge','A hedge of thorns and white flowers around your town view.');
+look('thorns','frameVine','Vine Frame',2,1600,'frame','vine','A ring of green vine around your crest.');
+title('thorns','titleForest','Friend of the Forest',2,2000);
+box('thorns','caseThorn','The Forester\'s Basket',3,6000,{manners:1,barksteel:2,greenrain:1,honey:2});
+boost('ground','shovel','The Steam Shovel',3,2600,'It does the work of two hundred men and complains less.','build',0.5,24);
+boost('ground','assembly','The Assembly Line',3,2600,'Everybody does one thing, all day, very well.','train',0.5,24);
+boost('ground','brasslung','Brass Lungs',2,1900,'A man can stand in the smoke and keep standing.','def',0.2,30);
+boost('ground','nestsmoke','Smoke for the Nest',2,1900,'They grow slow and stupid in it. So does the man who carries it, a little.','atk',0.2,24);
+boost('ground','canary','Canary in a Cage',2,1500,'She stops singing when something digs. Her name is Duchess.','counterscout',1,72);
+boost('ground','nightshift','The Night Shift',3,2900,'The lamps stay on and the wheels do not stop.','prod',0.5,60);
+boost('ground','telegraph','The Field Telegraph',2,1900,'The order is there before the rider has found his hat.','speed',0.5,30);
+boost('ground','rations','Tinned Beef',2,1900,'Nobody likes it. Everybody gets a whole tin, and more of them can march.','cap',0.15,24);
+moral('ground','bathhouse','The Miners\' Bathhouse',2,1400,'Hot water for everybody. Grown men wept.',35);
+look('ground','banSoot','Furnace Banners',2,1900,'banner','soot','Black cloth with a red gear, hemmed in copper.');
+look('ground','skinBrass','The Brass Town',3,4000,'skin','brass','Copper roofs and lamplight on every street of your town.');
+look('ground','wallRivet','Riveted Plate',3,3300,'wall','rivet','Iron plates and a great many rivets around your town view.');
+look('ground','frameGear','Gear Frame',2,1800,'frame','gear','A brass gear around your crest.');
+title('ground','titleEngin','the Engineer',2,2200);
+box('ground','caseDeep','The Deep Shift Box',3,6800,{brasslung:2,nestsmoke:2,canary:1,surgeon:1});
+boost('sky','bottlewind','Bottled Wind',1,1200,'Do not open it indoors.','sky',0.1,24);
+boost('sky','liftgas','Clean Lifting Gas',2,2200,'She climbs like a thought.','sky',0.2,24);
+boost('sky','cloudanchor','The Cloud Anchor',3,2700,'Whatever hangs on it stays where it is. So does the line.','def',0.25,24);
+boost('sky','starink','Starlight Ink',3,2700,'What is written in it at night can be read by day.','study',0.5,24);
+boost('sky','skyhooks','Sky Hooks',2,2200,'They drop on a line, take the whole load, and are gone.','gather',1,60);
+boost('sky','static','A Box of Static',2,1800,'Anybody who listens to you hears rain.','antiscout',1,72);
+boost('sky','stormcharge','Storm Charge',3,2600,'Somebody caught it on a wire during the bad night.','atk',0.25,24);
+moral('sky','scarf','The Pilots\' Scarves',1,1000,'Knitted by the whole street, one for each of them.',20,'sky',0.05,24);
+add('sky','silkward','The Silk Ward','aid',3,3200,'Parachute silk makes the softest beds in the empire. Every wounded soldier is back on his feet at once, and morale rises by 10.',{t:'heal',v:10});
+look('sky','banSky','Banners of the High Air',2,2200,'banner','sky','Pale blue with a white wing. They are never still.');
+look('sky','skinCloud','The Town in the Clouds',3,4400,'skin','cloud','Pale stone, bright air, and the light of a place above the weather.');
+look('sky','wallBeacon','Ring of Beacons',3,3600,'wall','beacon','Small lights all around your town view, for everybody who is still up there.');
+look('sky','frameStar','Star Frame',2,2000,'frame','star','A ring of stars around your crest.');
+title('sky','titleAir','of the High Air',2,2400);
+box('sky','caseSky','The Hangar Crate',3,7600,{liftgas:2,cloudanchor:1,stormcharge:1,silkward:1});
+boost('mirror','dreamtea','Dream Tea',3,3800,'You find the answer, and for once you still have it in the morning.','study',0.5,48);
+boost('mirror','moonlight2','A Second Moonlight',3,4200,'The mills turn in it as if it were noon.','prod',0.5,96);
+boost('mirror','mirrorpolish','Mirror Polish',3,3800,'Every blow finds somebody else\'s reflection.','def',0.25,48);
+boost('mirror','lastcoal','The Last Coal',3,3800,'From the first fire of the first town. It was never allowed to go out.','atk',0.25,48);
+boost('mirror','openhand','The Open Hand',3,4200,'A glove that was taken off before a handshake, and kept.','diplo',0.15,72);
+moral('mirror','lullaby','A Lullaby for the Whole City',3,3000,'For one night everybody slept, and nobody was afraid of it.',60);
+add('mirror','longmorning','A Morning with Time in It','legend',4,11000,'The sun waits at the edge of the roofs until the work is done. Every building, research and training queue finishes at once.',{t:'finishAll'});
+add('mirror','nameslist','The List of Names','aid',3,6000,'You read them aloud in the square, all of them, and it took until evening. Your people trust their ruler more (+3, once a day). Without a throne your good name rises instead.',{t:'trust',v:3});
+look('mirror','banDawn','Dawn Banners',3,2600,'banner','dawn','Rose and gold, for the hour before everybody wakes.');
+look('mirror','skinMoonlit','The Moonlit Town',3,4800,'skin','moonlit','Your town in the light of a full moon, even at noon.');
+look('mirror','wallMirror','The Mirror Rim',3,4000,'wall','mirror','A rim of silver glass around your town view. Sometimes it shows a different evening.');
+look('mirror','frameMirror','Mirror Frame',3,2600,'frame','mirror','A ring of silver glass around your crest.');
+title('mirror','titleWoke','Who Woke Early',3,3000);
+box('mirror','caseWake','The Box by the Bed',4,9500,{dreamtea:1,mirrorpolish:1,lastcoal:1,longmorning:1});
+var EF={surgeon:'Heals every wounded soldier at once.',silkward:'Heals every wounded soldier at once. Morale +10.',press:'Your people trust you more: +2, once a day.',nameslist:'Your people trust you more: +3, once a day.',volunteers:'A tenth of a full march joins you.',longmorning:'Finishes every queue at once.',tome4:'One commander gains 100,000 experience.',tomeAll:'Every commander gains 5,000 experience.',dayAll:'What your own land makes in a day.',weekAll:'What your own land makes in a week.'};
+Object.keys(EF).forEach(function(k){L[k].e=EF[k];});
+I.avail=function(st,k){var d=L[k],S=typeof Sim !=='undefined'?Sim:null,a;if(!d||!d.age)return true;if(!st||!S||!S.ages)return false;a=S.ages.id(st);return AG.indexOf(a)>=AG.indexOf(d.age);};
+I.known=function(st){return O.filter(function(k){return I.avail(st,k);});};
+})();
 
 /* ===== sim_alliance.js ===== */
 (function(S){
@@ -23209,7 +23333,7 @@ X.shards=shardsOf;
 function relicGear(st,slot){if(!st.ids.gear)st.ids.gear=1;return{id:st.ids.gear++,slot:slot,tier:6,rar:3,set:'hollow',hl:1};}
 X.grantRelic=function(st,slot,tid){
 if(tid !=null&&!isP(st,tid))return null;
-var P=st.player;if(!P.armory)P.armory=[];if(P.armory.length >=40)return null;
+var P=st.player;if(!P.armory)P.armory=[];if(P.armory.length >=G.ARMORY)return null;
 var g=relicGear(st,G.GEAR_SLOTS&&G.GEAR_SLOTS.indexOf(slot)>=0?slot:'weapon');P.armory.push(g);bump(st);return g;
 };
 function pt(st){return st.towns[st.player.tid];}
@@ -23263,7 +23387,7 @@ install();var U=ensure(st);if(!U)return no('The Hunters\' Market opens with the 
 var x=SHOP_BY[a&&a.k];if(!x)return no('No such ware.');
 var row=X.shop(st).filter(function(r){return r.k===x.k;})[0];if(!row.ok)return no(row.why);
 if(shardsOf(st)< x.cost)return no('That costs ' + fmt(x.cost)+ ' Mirror Shards. You have ' + fmt(shardsOf(st))+ '.');
-if(x.cat==='rel'){var P=st.player;if((P.armory||[]).length >=40)return no('Your armory is full.');}
+if(x.cat==='rel'){var P=st.player;if((P.armory||[]).length >=G.ARMORY)return no('Your armory is full.');}
 if(x.cmd&&S.rosterCap&&(st.player.cmds||[]).length >=S.rosterCap(st))return no('Your roster is full. Dismiss a commander first.');
 if(!spend(st,x.cost))return no('Not enough Mirror Shards.');
 U.stats.bought++;
@@ -23951,6 +24075,7 @@ return IT.finishCost(Math.max(0,it.done - now(st)));
 function woundedN(st){return countTroops(st.player.wounded||{});}
 function resScale(st,r){return r==='gold'||r==='relics'||!S.playerEcon?1:S.playerEcon(st);}
 IT.resScale=resScale;
+IT.packN=function(st,k){var d=def(k);return d&&d.fx.t==='res'?Math.round(d.fx.n*resScale(st,d.fx.r)):0;};
 function healGold(st){
 var w=st.player.wounded||{},c=0,ak=S.armyK?S.armyK((st.player.bld&&st.player.bld.hall)||1):1;
 for(var k in w)c +=(w[k]||0)*B().healK*G.TIER_COST(tierOf(k))/ ak;
@@ -24071,7 +24196,7 @@ var lo=[0,6,18,50][tier],hi=[0,14,40,110][tier],fch=[0,0.25,0.45,0.7][tier];
 for(var i=0;i < n;i++){
 rel +=Math.round(ri(st,lo,hi)*(ruins?1.5:1));
 if(R(st)< fch){
-var pool=D().ORDER.filter(function(k){var d=def(k);return d.gold > 0&&!d.xo&&d.cat !=='res'&&k !=='fake'&&k !=='tpBeginner'&&d.rar >=Math.min(3,tier)- 1&&d.rar <=tier&&d.cat !=='legend'&&k !=='crown';});
+var pool=D().ORDER.filter(function(k){var d=def(k);return rollable(st,k)&&d.gold > 0&&!d.xo&&d.cat !=='res'&&k !=='fake'&&k !=='tpBeginner'&&d.rar >=Math.min(3,tier)- 1&&d.rar <=tier&&d.cat !=='legend'&&k !=='crown';});
 if(tier===3&&R(st)< 0.06)pool=['mistWard','royalSeal','hourglass'];
 var k2=pick(st,pool);if(k2){IT.grant(st,k2,1,'relic vault');found.push(def(k2).n);}
 }
@@ -24149,6 +24274,7 @@ S.news(st,'The sand ran backwards in ' + P.townName + '. Every work finished at 
 return ok('The sand runs. Every queue finished.');
 }
 }
+if(IT.fx&&IT.fx[fx.t]){var rf1=IT.fx[fx.t](st,k,d,a,n);if(rf1&&rf1.ok)log(st,k,-n,'used');return rf1;}
 return no('This item has no use. Sell it, if anyone will take it.');
 }
 A.itemUse=function(st,a){return useItem(st,a||{});};
@@ -24336,9 +24462,11 @@ var P=P_(st),X=ensure(st),rep=clamp(P.rep||0,-100,100);
 return(1 - rep*0.0015)*([1,1,1,1.05,1.12,1.45][st.phase||1]||1)*(1 + 0.04*Math.min(4,X.wars||0));
 };
 var RW=[10,7,4,1.6,0];
-function shopPool(){return D().ORDER.filter(function(k){var d=def(k);return d.gold > 0&&!d.xo&&k !=='fake'&&d.rar < 4&&(d.fx.t !=='speed'||d.fx.m >=5);});}
+function rollable(st,k){var d=def(k);return !d.age||(d.fx.t !=='prod'&&d.cat !=='case'&&(!st||D().avail(st,k)));}
+IT.rollable=rollable;
+function shopPool(st){return D().ORDER.filter(function(k){var d=def(k);return rollable(st,k)&&d.gold > 0&&!d.xo&&k !=='fake'&&d.rar < 4&&(d.fx.t !=='speed'||d.fx.m >=5);});}
 function shopRoll(st){
-var X=ensure(st),S0=X.shop,mul=IT.priceMul(st),pool=shopPool().filter(function(k){return k !=='evac'||st.phase >=4;}),stock=[];
+var X=ensure(st),S0=X.shop,mul=IT.priceMul(st),pool=shopPool(st).filter(function(k){return k !=='evac'||st.phase >=4;}),stock=[];
 for(var i=0;i < 40&&stock.length < 8;i++){
 var k=wtPick(st,pool,function(k2){var d=def(k2);return RW[d.rar]*(d.cat==='speed'?0.18:d.cat==='res'?0.5:1);});
 if(!k||stock.some(function(s){return s.k===k;}))continue;
@@ -24354,7 +24482,7 @@ if(R(st)< 0.6)traderSay(st,'shop',{i:ld.n});
 S0.stock=stock;S0.h=st.h -(st.h%8)+ 8;
 }
 function dealRoll(st){
-var X=ensure(st),pool=shopPool().filter(function(k){var d=def(k);return d.rar >=1&&d.rar <=3&&d.cat !=='res';});
+var X=ensure(st),pool=shopPool(st).filter(function(k){var d=def(k);return d.rar >=1&&d.rar <=3&&d.cat !=='res';});
 var k=pick(st,pool),d=def(k),n=d.rar >=3?ri(st,1,2):ri(st,2,5),was=Math.round(d.gold*n*IT.priceMul(st));
 X.shop.deal={k:k,n:n,was:was,p:niceP(was*rf(st,0.5,0.65)),day:day(st),got:0};
 }
@@ -24416,7 +24544,7 @@ function bmRoll(st){
 var X=ensure(st),bm=X.bm,DL=D().DEALERS,di=Math.floor(R(st)*DL.length);
 if(di===bm.dealer)di=(di + 1)%DL.length;
 bm.dealer=di;bm.d=nightKey(st);
-var pool=D().ORDER.filter(function(k){var d=def(k);return d.gold > 0&&!d.xo&&k !=='fake'&&d.rar >=2&&(d.fx.t !=='speed'||d.fx.m >=180)&&d.cat !=='res';});
+var pool=D().ORDER.filter(function(k){var d=def(k);return rollable(st,k)&&d.gold > 0&&!d.xo&&k !=='fake'&&d.rar >=2&&(d.fx.t !=='speed'||d.fx.m >=180)&&d.cat !=='res';});
 var stock=[],n=ri(st,4,5);
 for(var i=0;i < 30&&stock.length < n;i++){
 var k=wtPick(st,pool,function(k2){var d=def(k2);return d.rar===4?0.35:d.rar===3?1.4:1;});
@@ -24493,7 +24621,7 @@ S.news(st,'Acting on a tip, the watch arrested ' + dl.n + ' and seized a cart of
 return ok('The watch thanks you with ' + fmt(g)+ ' gold. Reputation +4. The night traders will avoid you for a while.');
 };
 var AW=[3,5,5,3,0.5];
-function aucPool(){return D().ORDER.filter(function(k){var d=def(k);return d.gold > 0&&!d.xo&&k !=='fake'&&k !=='tpBeginner'&&(d.fx.t !=='speed'||d.fx.m >=60);});}
+function aucPool(st){return D().ORDER.filter(function(k){var d=def(k);return rollable(st,k)&&d.gold > 0&&!d.xo&&k !=='fake'&&k !=='tpBeginner'&&(d.fx.t !=='speed'||d.fx.m >=60);});}
 function lotVal(k,n){return def(k).gold*n;}
 function newLot(st,k,n,seller,hours,min){
 var X=st.items,val=lotVal(k,n),late=st.phase >=5?1.3:1;
@@ -24504,7 +24632,7 @@ return lot;
 function npcList(st){
 var X=st.items,open=X.auc.lots.filter(function(l){return l.sell !==-1;}).length;
 if(open >=9)return;
-var k=wtPick(st,aucPool(),function(k2){var d=def(k2);return AW[d.rar]*(d.cat==='speed'?0.5:1);});if(!k)return;
+var k=wtPick(st,aucPool(st),function(k2){var d=def(k2);return AW[d.rar]*(d.cat==='speed'?0.5:1);});if(!k)return;
 var d=def(k),n=d.cat==='res'?ri(st,1,4):d.cat==='speed'&&d.fx.m <=60?ri(st,3,10):d.rar <=1?ri(st,1,3):1;
 var seller=trader(st);if(seller < 0)return;
 var lot=newLot(st,k,n,seller,ri(st,6,20),lotVal(k,n)*Math.max(d.cat==='res'?(d.fx.r==='gold'?1.1:0.92):0.36,rf(st,0.3,0.6)));
@@ -27237,6 +27365,7 @@ function isHunt(d){return d.cat==='hunt'||d.hunt;}
 MK.buyable=function(st,k){
 var d=def(k);if(!d)return 'Unknown item.';
 if(isHunt(d))return 'Sold at the Hunters\' Market.';
+if(d.age&&!G.ITEMS.avail(st,k))return 'Comes with ' + G.ITEMS.AGE_N[d.age]+ '.';
 if(d.xo==='tm')return 'Only traveling merchants sell this.';
 if(d.xo==='bm')return 'Only the Black Market sells this.';
 if(k==='tpBeginner')return st.phase===1?'':'Only sold in Phase 1, when it still works.';
@@ -27247,6 +27376,8 @@ MK.price=function(st,k){
 var d=def(k);if(!d)return 0;
 if(k==='tpBeginner')return M.BEGINNER_GOLD;
 var p=niceP(d.gold*M.LIST_K*IT.priceMul(st));
+if(d.fx.t==='bundle'){var bs=0;for(var bk in d.fx.items)bs +=MK.price(st,bk)*d.fx.items[bk];return Math.max(p,niceP(bs*0.9));}
+if(d.fx.t==='prod'&&S.wares&&IT._&&IT._.buyP){var py=S.wares.yieldOf(st,d),pc=0;for(var pr in py)pc +=py[pr]*IT._.buyP(st,pr);return Math.max(p,Math.ceil(pc));}
 if(d.fx.t==='res'){
 if(d.fx.r==='gold')p=Math.max(p,Math.ceil(d.fx.n*1.25));
 else if(IT._&&IT._.buyP)p=Math.max(p,Math.ceil(d.fx.n*IT.resScale(st,d.fx.r)*IT._.buyP(st,d.fx.r)));
@@ -27255,11 +27386,14 @@ return p;
 };
 function tabCats(key){var t=M.TABS.filter(function(x){return x[0]===key;})[0];return t?t[2]:[];}
 var TP_ORDER=['tpBeginner','tpRandom','tpAlliance','tpTarget','evac','tpShadow'];
+function newest(st){var b='';(G.ITEMS.NEW||[]).forEach(function(k){if(G.ITEMS.avail(st,k))b=def(k).age;});return b;}
+MK.newest=newest;
 MK.tab=function(st,key){
 var cats=tabCats(key),out=[];
 G.ITEMS.ORDER.forEach(function(k){
-var d=def(k);if(cats.indexOf(d.cat)< 0||isHunt(d))return;
+var d=def(k);if(key==='new'?!d.age||d.age !==newest(st):cats.indexOf(d.cat)< 0||isHunt(d))return;
 var why=MK.buyable(st,k);
+if(d.age&&!G.ITEMS.avail(st,k))return;
 if(why&&!d.xo)return;
 out.push({k:k,d:d,p:why?0:MK.price(st,k),why:why,own:IT.count(st,k)});
 });
@@ -27277,9 +27411,9 @@ IT.grant(st,k,n,'market');
 IT.ensure(st).stats.bought +=n;
 return ok('Bought ' +(n > 1?n + ' x ':'')+ d.n + ' for ' + fmt(p)+ ' gold.',{k:k,n:n,gold:p});
 };
-function dealPool(){return G.ITEMS.ORDER.filter(function(k){var d=def(k);return d.gold > 0&&!d.xo&&!isHunt(d)&&d.rar >=1&&d.rar <=3&&d.cat !=='res'&&k !=='fake';});}
+function dealPool(st){return G.ITEMS.ORDER.filter(function(k){var d=def(k);return IT.rollable(st,k)&&d.gold > 0&&!d.xo&&!isHunt(d)&&d.rar >=1&&d.rar <=3&&d.cat !=='res'&&k !=='fake';});}
 function dealFor(st,dd){
-var pool=dealPool(),k=pool[hi(st,dd,101,pool.length)],d=def(k);
+var pool=dealPool(st),k=pool[hi(st,dd,101,pool.length)],d=def(k);
 var n=d.cat==='lux'||d.cat==='legend'||d.cat==='gear'||d.cat==='tp'?1:d.rar >=3?1 + hi(st,dd,102,2):2 + hi(st,dd,102,4);
 var was=Math.round(d.gold*n*IT.priceMul(st));
 var off=M.DEAL_OFF[0]+(M.DEAL_OFF[1]- M.DEAL_OFF[0])*hf(st,dd,103);
@@ -27294,9 +27428,9 @@ X.shop.stock.forEach(function(s){var d=def(s.k);if(d&&d.fx.t==='res')s.p=Math.ma
 return info;
 });
 MK.deal=function(st){return IT.shopInfo(st).deal;};
-function weeklyPool(){return G.ITEMS.ORDER.filter(function(k){var d=def(k);return d.gold > 0&&!isHunt(d)&&d.rar >=3&&d.cat !=='chest'&&d.cat !=='res'&&d.xo !=='bm'&&k !=='fake';});}
+function weeklyPool(st){return G.ITEMS.ORDER.filter(function(k){var d=def(k);return IT.rollable(st,k)&&d.gold > 0&&!isHunt(d)&&d.rar >=3&&d.cat !=='chest'&&d.cat !=='res'&&d.xo !=='bm'&&k !=='fake';});}
 MK.weekly=function(st){
-var X=ensure(st),w=Math.floor(day(st)/ 7),pool=weeklyPool(),k=pool[hi(st,w,201,pool.length)],d=def(k);
+var X=ensure(st),w=Math.floor(day(st)/ 7),pool=weeklyPool(st),k=pool[hi(st,w,201,pool.length)],d=def(k);
 var off=M.WEEKLY_OFF[0]+(M.WEEKLY_OFF[1]- M.WEEKLY_OFF[0])*hf(st,w,202);
 return{w:w,k:k,d:d,p:niceP(d.gold*IT.priceMul(st)*off),was:niceP(d.gold*IT.priceMul(st)),got:X.wk.w===w&&X.wk.got,ends:(w + 1)*168};
 };
@@ -27308,12 +27442,12 @@ X.wk={w:wk.w,got:1};IT.grant(st,wk.k,1,'weekly rare');
 if(wk.d.rar >=4)S.news(st,st.player.name + ' bought the ' + wk.d.n + ' at the Market.','market',ptown(st).r);
 return ok('Bought the ' + wk.d.n + ' for ' + fmt(wk.p)+ ' gold.',{k:wk.k,n:1});
 };
-function tmPool(){return G.ITEMS.ORDER.filter(function(k){var d=def(k);return !isHunt(d)&&k !=='fake'&&(d.xo==='tm'||d.cat==='gear'||k==='tpTarget'||k==='tpAlliance'||(!d.xo&&d.gold > 0&&d.rar >=2&&d.rar <=3&&d.cat !=='res'&&d.cat !=='legend'));});}
+function tmPool(st){return G.ITEMS.ORDER.filter(function(k){var d=def(k);return IT.rollable(st,k)&&!isHunt(d)&&k !=='fake'&&(d.xo==='tm'||d.cat==='gear'||k==='tpTarget'||k==='tpAlliance'||(!d.xo&&d.gold > 0&&d.rar >=2&&d.rar <=3&&d.cat !=='res'&&d.cat !=='legend'));});}
 MK.tmPool=tmPool;
 function visit(st,dd){
 var T=M.TM;if(dd < 1||hf(st,dd,301)>=T.chance)return null;
 var start=dd*24 + T.h0[0]+ hi(st,dd,302,T.h0[1]- T.h0[0]+ 1),end=start + T.dur[0]+ hi(st,dd,303,T.dur[1]- T.dur[0]+ 1);
-var pool=tmPool(),n=T.n[0]+ hi(st,dd,304,T.n[1]- T.n[0]+ 1),stock=[],used={};
+var pool=tmPool(st),n=T.n[0]+ hi(st,dd,304,T.n[1]- T.n[0]+ 1),stock=[],used={};
 var chests=pool.filter(function(k){return def(k).cat==='chest';}),tps=pool.filter(function(k){return def(k).cat==='tp';});
 var picks=[chests[hi(st,dd,305,chests.length)],tps[hi(st,dd,306,tps.length)]];
 for(var i=0;picks.length < n&&i < 40;i++)picks.push(pool[hi(st,dd,310 + i,pool.length)]);
@@ -27348,7 +27482,7 @@ IT.grant(st,s.k,1,'traveling merchant');IT.ensure(st).stats.bought++;
 return ok('Bought ' + d.n + ' from ' + t.name + ' for ' + fmt(s.p)+ ' gold.',{k:s.k,n:1});
 };
 function nightKey(st){var hr=st.h%24;return hr >=21?day(st):hr < 5?day(st)- 1:day(st)+ 1000;}
-function bmPool(){return G.ITEMS.ORDER.filter(function(k){return def(k).xo==='bm';});}
+function bmPool(st){return G.ITEMS.ORDER.filter(function(k){return IT.rollable(st,k)&&def(k).xo==='bm';});}
 MK.bmPool=bmPool;
 REG.wrap('items.bmInfo','market.items.bmInfo#1',function(next,st){
 var r=next.apply(this,[].slice.call(arguments,1)),bm=st.items.bm;
@@ -27357,7 +27491,7 @@ var nk=nightKey(st);
 if(bm.cx !==nk){
 bm.cx=nk;
 if(hf(st,nk,401)< M.BM.contraband){
-var pool=bmPool(),n=1 + hi(st,nk,402,2);
+var pool=bmPool(st),n=1 + hi(st,nk,402,2);
 for(var j=0;j < n;j++){var k=pool[hi(st,nk,410 + j,pool.length)];if(bm.stock.some(function(s){return s.k===k;}))continue;bm.stock.push({k:k,n:1,p:niceP(def(k).gold*(0.65 + 0.3*hf(st,nk,420 + j))*(1 +(bm.heat||0)/ 100)),hg:0,cx:1});}
 }
 }
@@ -27409,7 +27543,7 @@ MK.search=function(st,q){
 q=String(q||'').toLowerCase().trim();if(q.length < 2)return[];
 var words=q.split(/\s+/),out=[];
 G.ITEMS.ORDER.forEach(function(k){
-var d=def(k);if(isHunt(d)||!MK.sources(k).length)return;
+var d=def(k);if(isHunt(d)||!MK.sources(k).length||d.age&&!G.ITEMS.avail(st,k))return;
 var hay=(d.n + ' ' + d.d + ' ' +(G.ITEMS.KW[d.cat]||'')+ ' ' + k).toLowerCase();
 if(!words.every(function(w){return hay.indexOf(w)>=0;}))return;
 var score=d.n.toLowerCase().indexOf(q)===0?0:d.n.toLowerCase().indexOf(q)>=0?1:2;
@@ -27437,19 +27571,26 @@ var wn=0;for(var w in(P.wounded||{}))wn +=P.wounded[w]||0;if(wn > 0)add('sh60','
 add('gath50_8','Faster gathering');add('tpRandom','A quick escape');add('speed','Always useful');
 return out;
 };
-MK.chestOdds=function(tier){
+var AP={};
+function pool(st,tier){
+var C=M.CHEST[tier],a=st?T_(function(){return S.ages.id(st);},'mist'):'mist',key=tier + a,tot=0,L2,s2=0;if(AP[key])return AP[key];C.pool.forEach(function(p){tot +=p[1];});
+L2=G.ITEMS.NEW?G.ITEMS.NEW.filter(function(k){var d=def(k);return G.ITEMS.avail(st,k)&&!d.xo&&d.cat !=='case'&&k !=='weekAll'&&(d.rar===tier||d.rar===tier - 1);}):[];if(!L2.length)return AP[key]=C.pool;
+L2=L2.map(function(k){var d=def(k),w=(d.cat==='lux'?0.4:1)*(d.rar===tier?0.6:1)*(d.age===a?2:1);s2 +=w;return[k,w,1,1];});L2.forEach(function(p){p[1]=p[1]/ s2*tot*0.5;});return AP[key]=C.pool.concat(L2);
+}
+function T_(f,d){try{return f();}catch(e){return d;}}
+MK.chestOdds=function(tier,st){
 var C=M.CHEST[tier],tot=0,out=[];if(!C)return[];
-C.pool.forEach(function(p){tot +=p[1];});
-C.pool.forEach(function(p){out.push({k:p[0],w:p[1]/ tot,n:[p[2],p[3]]});});
+var CP=pool(st,tier);CP.forEach(function(p){tot +=p[1];});
+CP.forEach(function(p){out.push({k:p[0],w:p[1]/ tot,n:[p[2],p[3]]});});
 return{rolls:C.rolls,gold:C.gold,items:out};
 };
 function rollChest(st,tier,into){
-var C=M.CHEST[tier],n=ri(st,C.rolls[0],C.rolls[1]);
-for(var i=0;i < n;i++){var p=wpick(st,C.pool);if(def(p[0]))into.items[p[0]]=(into.items[p[0]]||0)+ ri(st,p[2],p[3]);}
+var C=M.CHEST[tier],CP=pool(st,tier),n=ri(st,C.rolls[0],C.rolls[1]);
+for(var i=0;i < n;i++){var p=wpick(st,CP);if(def(p[0]))into.items[p[0]]=(into.items[p[0]]||0)+ ri(st,p[2],p[3]);}
 if(R(st)< C.gold[0])into.gold +=ri(st,C.gold[1],C.gold[2]);
 }
 function openChest(st,k,n){
-var d=def(k),X=ensure(st),have=IT.count(st,k);n=clamp(Math.floor(+n||1),1,Math.min(10,have));
+var d=def(k),X=ensure(st),have=IT.count(st,k);n=clamp(Math.floor(+n||1),1,Math.min(M.OPEN_N||1000,have));
 if(have <=0)return no('You have no ' + d.n + '.');
 IT.take(st,k,n);
 var got={items:{},gold:0};
@@ -27467,16 +27608,15 @@ MK.openChest=openChest;
 function openGear(st,k){
 var d=def(k),P=st.player;if(!IT.count(st,k))return no('You have none.');
 if(!Array.isArray(P.armory))P.armory=[];
-if(P.armory.length >=40)return no('The armory is full. Salvage something first.');
 IT.take(st,k,1);
 var w=[55,30,12,3],x=R(st)*100,rar=0,acc=0;
 for(var r=3;r >=0;r--){acc +=w[r];if(x < acc){rar=r;break;}}
 rar=Math.max(rar,d.fx.rmin||0);
 if(!st.ids.gear)st.ids.gear=1;
 var g={id:st.ids.gear++,slot:G.GEAR_SLOTS[ri(st,0,G.GEAR_SLOTS.length - 1)],tier:d.fx.tier,rar:rar,set:G.GEAR_SET_KEYS[ri(st,0,G.GEAR_SET_KEYS.length - 1)]};
-P.armory.push(g);
+P.armory.push(g);var melted=S.armoryFit(st);
 var nm=G.RARITY[rar]+ ' ' + G.GEAR_TIERS[g.tier].n + ' ' +(S.gearName?S.gearName(g):G.GEAR_SLOT[g.slot].n);
-return ok('From the crate: ' + nm + '. It is in your armory (Commanders, Gear).',{chest:{k:k,tier:Math.min(4,rar + 1),n:1,items:[],gold:0,gear:{name:nm,rar:rar,slot:g.slot,tier:g.tier}}});
+return ok('From the crate: ' + nm + '. It is in your armory (Commanders, Gear).' +(melted?' The armory was full: the weakest piece went into the fire for its iron.':''),{chest:{k:k,tier:Math.min(4,rar + 1),n:1,items:[],gold:0,gear:{name:nm,rar:rar,slot:g.slot,tier:g.tier},melted:melted}});
 }
 (function(prev){
 A.itemUse=function(st,a){
@@ -78075,7 +78215,7 @@ var e=era(st),id=st.seed + ':' + key + ':' + e;if(NPC[id])return NPC[id];var h=s
 var p=pick(0)+ pick(1)+ pick(2)+ '_',s=Y.sum('galley',p,false),n=Object.keys(NPC).length;if(n > 400)NPC={};return NPC[id]={p:p,q:1 + s.q*K.NPC,hull:1 + s.hull*K.NPC,w:p.split('').filter(function(c){return Y.PSEA[c];}).map(function(c){return Y.PSEA[c].n.toLowerCase();}).join(', '),look:{hull:Y.LOOK.hull[Math.floor(hf(st,h,41,0)*5)][0],sail:Y.LOOK.sail[Math.floor(hf(st,h,42,0)*6)][0],pat:Y.LOOK.pat[Math.floor(hf(st,h,43,0)*4)][0],fig:Y.LOOK.fig[Math.floor(hf(st,h,44,0)*5)][0],ban:Y.LOOK.ban[Math.floor(hf(st,h,45,0)*6)][0]}};
 }
 function recQ(f){return(1 + Y.RANKQ[Y.rank(f.xp||0)])*(1 +(capt(f).q||0))*(flag(f)?1 + K.FLAG:1);}
-function fleetQ(st,f,mode){var q=recQ(f);if(!me(st,f.o))return q*pattern(st,f.o).q;if(S.tw&&st.tw&&st.tw.on)q*=S.tw.mul(st,'sea');if(mode !=='coast'&&f.st !=='sail'&&f.ord&&/hold|patrol|blockade/.test(f.ord.k))q*=1 + avg(f,function(t){return(t.x&&t.x.guard||0)+(t.guard||0);});return q;}
+function fleetQ(st,f,mode){var q=recQ(f);if(!me(st,f.o))return q*pattern(st,f.o).q;if(st.items)q*=1 + S.items.boost(st,'sea');if(S.tw&&st.tw&&st.tw.on)q*=S.tw.mul(st,'sea');if(mode !=='coast'&&f.st !=='sail'&&f.ord&&/hold|patrol|blockade/.test(f.ord.k))q*=1 + avg(f,function(t){return(t.x&&t.x.guard||0)+(t.guard||0);});return q;}
 function aeries(st,f){var n=0;(f?[f]:st.navy&&me?st.navy.fl.filter(function(x){return me(st,x.o);}).concat(st.oc&&st.oc.fl?st.oc.fl.filter(function(x){return me(st,x.o);}):[]):[]).forEach(function(x){for(var k in x.s)if(NV.hullOf(k)==='aerie')n +=x.s[k];});return n;}
 function skyCover(st){return T_(function(){return S.air.cover(st);},0)||0;}
 function tough(st,f){var r=avg(f,function(t){var B=NV.type(NV.hullOf(t.k));return t.hull / Math.max(1,B.hull);})||1;if(!me(st,f.o))r*=pattern(st,f.o).hull;return 1 /(0.5 + 0.5*r)*(1 -(capt(f).tough||0));}
@@ -78138,7 +78278,7 @@ function skyFight(st,ids,foe){
 var A=E(st),L=ids.map(function(i){return skyShip(st,i);}).filter(Boolean),spy=L.some(function(s){return Y.sum(s.c,s.p||'',true).sight > 0;})||(L.some(function(s){return s.fl&&s.cap&&s.cap.t==='eye';})),fm=A.sky.fm !=='auto'&&Y.FORM[A.sky.fm]?A.sky.fm:spy&&hf(st,st.h,63,1)< 0.7?(foe.fm==='screen'?'line':counterOf(foe.fm)):FK[Math.floor(hf(st,st.h,64,1)*3)];
 var F=L.filter(function(s){return s.fl;})[0],C=F&&F.cap?Y.CAPT[F.cap.t]||{}:{},me1=fmMul(fm,foe.fm),th=fmMul(foe.fm,fm),t=A.sky.tg,tq=t==='war'?1.05:t==='flag'?0.97:1,pw=L.reduce(function(n,s){return n + skyPw(st,s,foe.ro);},0);
 var ae=aeries(st)?1.08:1,tk=st.air&&st.air.f.some(function(s){return s.c==='tender'&&s.s==='home';})?0.8:1;
-if(S.tw&&st.tw&&st.tw.on)ae*=S.tw.mul(st,'sky');return{pw:pw,q:me1 / th*tq*ae*(1 +(F?K.FLAG:0)+(C.q||0)),loss:tk*(fm==='screen'?Y.SCREEN.loss:1)*(t==='flag'?1.15:1),fm:fm,line:Y.FORM[fm].beats===foe.fm?'Your ' + Y.FORM[fm].n.toLowerCase()+ ' beat their ' + Y.FORM[foe.fm].n.toLowerCase()+ '.':Y.FORM[foe.fm].beats===fm?'Their ' + Y.FORM[foe.fm].n.toLowerCase()+ ' beat your ' + Y.FORM[fm].n.toLowerCase()+ '.':''};
+if(st.items)ae*=1 + S.items.boost(st,'sky');if(S.tw&&st.tw&&st.tw.on)ae*=S.tw.mul(st,'sky');return{pw:pw,q:me1 / th*tq*ae*(1 +(F?K.FLAG:0)+(C.q||0)),loss:tk*(fm==='screen'?Y.SCREEN.loss:1)*(t==='flag'?1.15:1),fm:fm,line:Y.FORM[fm].beats===foe.fm?'Your ' + Y.FORM[fm].n.toLowerCase()+ ' beat their ' + Y.FORM[foe.fm].n.toLowerCase()+ '.':Y.FORM[foe.fm].beats===fm?'Their ' + Y.FORM[foe.fm].n.toLowerCase()+ ' beat your ' + Y.FORM[fm].n.toLowerCase()+ '.':''};
 }
 function skySave(st,s,all){var C=S.air.K.C[s.c]||{},z=Y.sum(s.c,s.p||'',true),r=(C.hull||100)/ 100*(1 + z.hull),F=skyFlag(st),c=F&&F.cap?Y.CAPT[F.cap.t]||{}:{},nest=(all||[]).some(function(q){return q.c==='carrier';});if(s.lg)r +=1;return cl(1 - 1 /(0.5 + 0.5*r)+((Y.SKY[s.c]||{}).gr?0.18:0)+ z.heal +(c.heal||0)+(c.tough||0)+(nest?0.1:0),0,0.8);}
 function skyRecord(st,ids,won,kills){
@@ -78317,7 +78457,7 @@ function day(st){return Math.floor(st.h / 24);}
 function hf(st,a,b,c){return SK.hf(st,0xc0e,a,b,c);}
 function C(st){return st.conv&&st.conv.cs;}
 function ward(st,id){return T(function(){var s=st.air.f.filter(function(x){return x.i===id;})[0];return G.YARD.sum(s.c,s.p||'',true).ward;},0)||0;}
-function mu(st,n){return(T(function(){return S.air.mul(st,n);},1)||1)*(S.tw&&st.tw&&st.tw.on?S.tw.mul(st,'sky'):1);}
+function mu(st,n){return(T(function(){return S.air.mul(st,n);},1)||1)*(S.tw&&st.tw&&st.tw.on?S.tw.mul(st,'sky'):1)*(st.items?1 + S.items.boost(st,'sky'):1);}
 function frig(st){return T(function(){return S.air.ships(st,'frigate','home').length;},0);}
 function army(st){var P=st.player,n=0;for(var k in P.troops||{})n +=P.troops[k]> 0?1:0;return n?K.ARMY*cl((st.player.morale==null?70:st.player.morale)/ 70,0.5,1.3)*(S.empwar&&S.empwar.ageX?S.empwar.ageX(st,'zenith'):1):0;}
 function spendArmy(st,pc,loss){var P=st.player,f=cl(pc / 100,0,1)*cl(loss,0,1);if(!f)return;for(var k in P.troops)if(P.troops[k]> 0)P.troops[k]=Math.max(0,Math.round(P.troops[k]*(1 - f)));if(S.syncPlayerTown)T(function(){S.syncPlayerTown(st);});}
@@ -82709,7 +82849,7 @@ edge:EDGE,_:{DEV:DEV,group:group,ensure:ensure,cur:cur,done:done,reward:reward,L
 if(!S||!S.reg||typeof G==='undefined')return;
 var REG=S.reg.mod('mailfix',{file:'sim_mailfix.js'});
 var K=G.MAILFIX=G.MAILFIX||{};
-if(K.OPEN_MAX===undefined)K.OPEN_MAX=2000;
+if(K.OPEN_MAX===undefined)K.OPEN_MAX=20000;
 function ok(msg,data){return{ok:true,msg:msg||'',data:data};}
 function no(msg,data){return{ok:false,msg:msg||'',data:data};}
 function def(k){return G.ITEMS&&G.ITEMS.LIST?G.ITEMS.LIST[k]||null:null;}
@@ -82788,31 +82928,33 @@ var out=[],CN=(G.MARKET&&G.MARKET.CHEST_NAMES)||{};
 return out;
 }
 function chestCount(st){var n=0;chestKinds(st).forEach(function(k){n +=count(st,k);});return n;}
-function newSum(){return{opened:{},items:{},gold:0,gear:[],left:{},n:0,why:''};}
+function newSum(){return{opened:{},items:{},gold:0,gear:[],left:{},n:0,melt:0,why:''};}
 function addOne(sum,k,r){
 var c=r&&r.data&&r.data.chest;if(!c)return;
 sum.opened[k]=(sum.opened[k]||0)+(c.n||1);sum.n +=c.n||1;
 (c.items||[]).forEach(function(x){sum.items[x.k]=(sum.items[x.k]||0)+ x.n;});
 sum.gold +=c.gold||0;
+sum.melt=(sum.melt||0)+(c.melted||0);
 if(c.gear)sum.gear.push({name:c.gear.name,rar:c.gear.rar});
 }
-function openOne(st,k,sum){
-var r=S.act(st,'itemUse',{k:k,n:1});
+function openOne(st,k,sum,n){
+var r=S.act(st,'itemUse',{k:k,n:n||1});
 if(r&&r.ok)addOne(sum,k,r);
 return r;
 }
-function openAll(st,sum){
+function openAll(st,sum,one){
 var stop={},guard=0,full=false;
 while(!full){
-var ks=chestKinds(st).filter(function(k){return !stop[k];});if(!ks.length)break;
+var ks=chestKinds(st).filter(function(k){return !stop[k]&&(!one||k===one);});if(!ks.length)break;
 var k=ks[0];
 while(count(st,k)> 0&&!stop[k]){
-if(guard++ >=K.OPEN_MAX){sum.why='Opened ' + K.OPEN_MAX + ' at once; tap again for the rest.';full=true;break;}
-var r=openOne(st,k,sum);
+var at=def(k).fx.t==='chest'?Math.min(count(st,k),500,K.OPEN_MAX - guard):1;
+if(guard >=K.OPEN_MAX){sum.why='Opened ' + K.OPEN_MAX + ' at once; tap again for the rest.';full=true;break;}
+var r=openOne(st,k,sum,at);guard +=at;
 if(!r||!r.ok){stop[k]=1;if(r&&r.msg&&!sum.why)sum.why=r.msg;}
 }
 }
-chestKinds(st).forEach(function(k){sum.left[k]=count(st,k);});
+chestKinds(st).forEach(function(k){if(!one||k===one)sum.left[k]=count(st,k);});
 return sum;
 }
 function sumLine(sum){
@@ -82823,9 +82965,10 @@ if(sum.gear.length)parts.push(plural(sum.gear.length,'piece of gear','pieces of 
 var more=Object.keys(sum.items).length > 4?' and more':'';
 return 'Opened ' + plural(sum.n,'chest','chests')+ ': ' + parts.join(', ')+ more + '.';
 }
-function openAllAct(st){
-if(!chestCount(st))return no('No chests in your Bag.');
-var sum=openAll(st,newSum());
+function openAllAct(st,a){
+var one=a&&a.k&&def(a.k)?a.k:'';
+if(one?!count(st,one):!chestCount(st))return no('No chests in your Bag.');
+var sum=openAll(st,newSum(),one);
 if(!sum.n)return no(sum.why||'No chest could be opened.',sum);
 var left=0;for(var k in sum.left)left +=sum.left[k];
 return ok(sumLine(sum)+(left?' ' + plural(left,'chest stays','chests stay')+(sum.why?': ' + sum.why.replace(/\.$/,''):'')+ '.':''),sum);
@@ -98523,11 +98666,12 @@ var o=T(function(){return outcome(st,r);},null)||{},m=r.me;r.st=7;r.e={h:st.h,wi
 function outcome(st,r){
 var w,k;if(r.own==='empires'){w=st.war2.out;return w?{win:w.ending==='victory'?'a':'',t:w.ending==='victory'?'The other empire asked for your terms.':'Its own court threw the ruler out, and signed a peace with you.'}:null;}
 if(r.own==='shore'){k=r.n&&st.shore&&st.shore.out;w=k?1:0;return{win:'',t:w?'The crowns of the Shore are divided.':'The race for the Shore is over.'};}if(r.own==='crusade'){k=I.ended(st);return{win:k?'b':'',t:k==='peace'?'The long war ended in peace.':k?'The long war ended by the sword.':'The crusade has passed into the next age.'};}
+if(r.own==='isle'){k=st.hall&&st.hall.end||st.mother&&st.mother.end||T(function(){return S.ages.id(st);},'')!=='isle';return{win:k?'a':'',t:k?'The Hollow Isle is dark no longer.':'The war for the isle has gone under the ground.'};}
 if(r.own==='deep')return{win:'b',t:'The Ground Queen is dead.'};if(r.own==='zenith'){k=S.conv.crown(st);return{win:k&&st.conv.won?'a':k?'b':'',t:k?cap(k==='p'?'you wear':S.conv.pn(st,k)+ ' wears')+ ' the crown of the world.':'The Ward has closed.'};}
 if(r.own==='briar')return{win:'a',t:'The Briar queen is dead, and the Thornborn are home.'};if(r.own==='under')return{win:'a',t:'The Master Queen is dead.'};if(r.own==='sunder')return{t:'The Sundering has reached the Zenith.'};if(r.own==='fall')return{win:'a',t:'The sky is quiet again.'};if(r.own==='final'){k=st.wkz&&st.wkz.ln;return{win:k?k.you?'a':'b':'',t:k?'The ship has flown.':'The war for the ship is over.'};}
 if(r.own==='sw'){w=st.swar&&st.swar.w[r.key.slice(3)];k=w&&w.win >=0?w.win:-1;return{win:k===0?'a':k===1?'b':'',t:k < 0?'It ended without a winner.':cap(k?r.b.l.slice(1):r.a.l.slice(1))+ ' won it.'};}
 if(r.own==='kw'){w=st.ph.wars.filter(function(x){return 'kw:' + x.id===r.key;})[0];return w?{win:w.sa===w.sb?'':w.sa > w.sb?'a':'b',t:'The two kingdoms have made peace.'}:null;}return{t:'It is over. Nothing changed hands.'};}
-function title(st,r){var N={empires:'the War of Empires',crusade:'the war with the Thornborn',deep:'the war below',zenith:'the Convergence',briar:'the Briar War',under:'the Under War',sunder:'the Sundering',fall:'the Falling Sky',final:'the Final War'}[r.own];if(N)return N;if(r.n)return r.n.replace(/^The /,'the ');var q4=r.st < 4||/^tn:/.test(r.key||'');if(r.me)return(q4?'the quarrel with ':'the war with ')+ nm(st,r.me==='a'?r.b.l:r.a.l);return(q4?'the quarrel between ':'the war between ')+ nm(st,r.a.l)+ ' and ' + nm(st,r.b.l);}
+function title(st,r){var N={isle:'the war for the Hollow Isle',empires:'the War of Empires',crusade:'the war with the Thornborn',deep:'the war below',zenith:'the Convergence',briar:'the Briar War',under:'the Under War',sunder:'the Sundering',fall:'the Falling Sky',final:'the Final War'}[r.own];if(N)return N;if(r.n)return r.n.replace(/^The /,'the ');var q4=r.st < 4||/^tn:/.test(r.key||'');if(r.me)return(q4?'the quarrel with ':'the war with ')+ nm(st,r.me==='a'?r.b.l:r.a.l);return(q4?'the quarrel between ':'the war between ')+ nm(st,r.a.l)+ ' and ' + nm(st,r.b.l);}
 function slots(st){return K.MAX - open1(st,function(r){return r.own==='ow'&&(r.st >=2);}).length;}
 function reignPeace(st){return !!(st.reign&&st.reign.law&&st.reign.law.peace);}
 function quietW(st,a,b){
@@ -98604,8 +98748,8 @@ REG.wrap('hooks.voteAdj','world_gwar.hooks.voteAdj#1',function(next,st,C,m,s,t){
 function daily(st){if(!on(st)||st.ended||I.gold(st)){if(X0(st)&&I.gold(st))open1(st).forEach(function(r){r.st=7;r.sn=1;r.e={h:st.h,win:'',t:'The world let go of it.',L:[]};});return;}great(st);look(st);open1(st).forEach(function(r){if(r.st===2||r.st===3)tick(st,r);if(r.jn)promises(st,r);if(W.gwar.talk)W.gwar.talk(st,r);});foreign(st);stir(st);if(S.empwar&&S.empwar.ageDay&&G.LW.CALLALL)T(function(){S.empwar.ageDay(st);},0);W.gwar.day.forEach(function(f){f(st);});W.clear();}
 REG.on('hourly',function(st){if(st.h%24 !==K.HOUR)return;if(!on(st)){if(W.on(st)&&G.LW.CALLALL&&st.ew&&!I.gold(st))T(function(){S.empwar.ageDay(st);},0);return;}try{daily(st);}catch(e){I.err('gwar',e);}},'world_gwar.hourly#1');
 if(S.worlds&&S.worlds.summary)S.worlds.summary('world_gwar.hourly#1',{w:'home',tier:'full',d:'the great wars: once a day the course of every war, how tired both sides are, demands and answers'});
-var NOTE={empires:'Peace comes when one of the two courts breaks. It is made on the page of this war.',sw:'The leagues make their own peace.',crusade:'The Warlord-King hears no envoy. This war is not ended at a table.',deep:'Nobody sits down with a queen.',zenith:'There is nothing to sign before the Ward closes and somebody wears the crown.',briar:'Nobody sits down with a queen.',under:'Nobody sits down with a queen.',sunder:'This war is not ended at a table.',fall:'There is nobody to talk to.',final:'It ends when the ship flies.',kw:'Peace is made on the page of your kingdom\'s wars.'};
-var GO={empires:{screen:'war2',params:{}},sw:{screen:'sky',params:{tab:'wars'}},crusade:{screen:'thorns',params:{}},deep:{screen:'ground',params:{}},zenith:{screen:'zenith',params:{tab:'conv'}},briar:{screen:'zenith',params:{tab:'hive'}},under:{screen:'zenith',params:{tab:'hive'}},sunder:{screen:'zenith',params:{tab:'sunder'}},fall:{screen:'fall',params:{}},final:{screen:'wake',params:{tab:'zen'}},kw:{screen:'kingdom',params:{v:'war'}},ow:{screen:'worlddip',params:{}}};
+var NOTE={isle:'The high priest answers no letters. This war is not ended at a table.',empires:'Peace comes when one of the two courts breaks. It is made on the page of this war.',sw:'The leagues make their own peace.',crusade:'The Warlord-King hears no envoy. This war is not ended at a table.',deep:'Nobody sits down with a queen.',zenith:'There is nothing to sign before the Ward closes and somebody wears the crown.',briar:'Nobody sits down with a queen.',under:'Nobody sits down with a queen.',sunder:'This war is not ended at a table.',fall:'There is nobody to talk to.',final:'It ends when the ship flies.',kw:'Peace is made on the page of your kingdom\'s wars.'};
+var GO={isle:{screen:'campaign',params:{}},empires:{screen:'war2',params:{}},sw:{screen:'sky',params:{tab:'wars'}},crusade:{screen:'thorns',params:{}},deep:{screen:'ground',params:{}},zenith:{screen:'zenith',params:{tab:'conv'}},briar:{screen:'zenith',params:{tab:'hive'}},under:{screen:'zenith',params:{tab:'hive'}},sunder:{screen:'zenith',params:{tab:'sunder'}},fall:{screen:'fall',params:{}},final:{screen:'wake',params:{tab:'zen'}},kw:{screen:'kingdom',params:{v:'war'}},ow:{screen:'worlddip',params:{}}};
 function tiredW(v){return v < 15?'fresh':v < 35?'still willing':v < K.TIRED?'growing tired':v < 80?'tired of it':'worn out';}
 function fw(v){return v >=40?'goes your way':v >=12?'leans your way':v > -12?'stands still':v > -40?'leans their way':'goes badly';}
 function fronts(st,r,d){
@@ -98799,9 +98943,9 @@ if(!S||!S.cmd||!S.world||!S.world.gwar||!S.reg||typeof G==='undefined')return;
 G.LW.TW=G.LW.TW===undefined?true:G.LW.TW;if(G.U4)G.U4.TW=G.U4.TW===undefined?true:G.U4.TW;
 var W=S.world,V=W.gwar,GX=V._,I=W._,T=I.T,C=S.cmd,CX=C._,ok=CX.ok,no=CX.no,cap=GX.cap,PH=S.phases._,Q=S.consti,X=S.bill&&S.bill._,BU=0;
 var REG=S.reg.mod('warmode',{file:'sim/world/warmode.js',after:['world_gwar','cmd','consti_army','regt','navy','syard']});
-var K=REG.knobs('TW',{GUARD:0.9,OPEN:48,ARM:0.06,MO:0.02,MOX:5,LEG:0.3,PROD:0.8,TIRE:0.4,EDGE_H:36,COOL:10,TERM:30,OK_D:3,ASK_D:5,BLEED:[0.01,0.03],RET:12,TRUST:4,SKILL:0.7,L:24,REC:6,FC:{D:8,P:0.14,WARN:48,DAYS:12,M:0.12,DR:0.6,HOME:25}});
-var OWN={shore:1,empires:1,ow:1,sw:1,crusade:1,deep:1,zenith:1,briar:1,under:1,sunder:1,fall:1,final:1,kw:1},ARM={ground:'land',navy:'sea',sky:'sky'},AN={land:'the army',sea:'the fleet',sky:'the airships'};
-var PLACE={shore:/^(beach|bay|node|seat|sea|cnode|twf)\b/,ow:/^(gw|twf)\b/,empires:/^(beach|bay|far|seat|node|oc|shore|sea|cnode)\b/,kw:/^(castle|sea|town)\b/,zenith:/^cv/,briar:/^rg:briar/,under:/^rg:under/,sunder:/^rg:sunder/,fall:/^fall\b/,sw:/^(sw|twf)\b/};
+var K=REG.knobs('TW',{GUARD:0.9,OPEN:48,ARM:0.06,COV:0.04,MO:0.02,MOX:5,LEG:0.3,PROD:0.8,TIRE:0.4,EDGE_H:36,COOL:10,TERM:30,OK_D:3,ASK_D:5,BLEED:[0.01,0.03],RET:12,TRUST:4,SKILL:0.7,L:24,REC:6,FC:{D:8,P:0.14,WARN:48,DAYS:12,M:0.12,DR:0.6,HOME:25}});
+var OWN={shore:1,empires:1,ow:1,sw:1,crusade:1,deep:1,zenith:1,briar:1,under:1,sunder:1,fall:1,final:1,kw:1,isle:1},ARM={ground:'land',navy:'sea',sky:'sky'},AN={land:'the army',sea:'the fleet',sky:'the airships'};
+var PLACE={shore:/^(beach|bay|node|seat|sea|cnode|twf)\b/,ow:/^(gw|twf)\b/,empires:/^(beach|bay|far|seat|node|oc|shore|sea|cnode)\b/,kw:/^(castle|sea|town)\b/,zenith:/^cv/,briar:/^rg:briar/,under:/^rg:under/,sunder:/^rg:sunder/,fall:/^fall\b/,sw:/^(sw|twf)\b/,isle:/^isle/,deep:/^gqdown/,final:/^wk/};
 function store(st){return st.tw||(st.tw={v:1,n:0,on:null,lg:null,cool:0,rec:[]});}
 function gate(st){return !!(G.LW.TW&&st&&st.player&&C.on(st)&&V.on(st)&&!T(function(){return I.gold(st);},false));}
 function cur(st){return st&&st.tw&&st.tw.on||null;}
@@ -98813,10 +98957,12 @@ function fmt(n){return S.fmt(Math.round(n||0));}function pl(n,a,b){return fmt(n)
 function isEmp(st){return !!(st.empire&&st.empire.emperor===st.player.tid);}
 function isKing(st){var q=T(function(){return PH.myK(st);},null);return !!(q&&!q.fallen&&q.king===st.player.tid);}
 function lost(st){return st.player.losses||0;}
+V.eng('isle',function(st){var D=st.dom,n=0,c=0,k,h;if(!G.LW.TW||!D||!D.si||T(function(){return S.ages.id(st);},'')!=='isle'||st.mother&&st.mother.end||st.hall&&st.hall.end)return[];h=D.h0 !=null?D.h0:st.age&&st.age.h0||0;for(k in D.si){n++;if(D.si[k].o !=='h')c++;}return n?[{key:'isle:' + h,n:'The war for the Hollow Isle',a:'me',b:'=the high priest',g:'',h0:h,sc:Math.round((c / n*2 - 1)*100),me:'a',story:1}]:[];});
+var FOE={crusade:'thorn',isle:'veiled',deep:'hive',under:'hive',briar:'hive',fall:'star'};
 V.eng('shore',function(st){var Z=st.shore,m=0,h=0,k;if(!G.LW.TW||!Z||Z.out||!Z.L||I.sky(st)||T(function(){return S.ages.id(st);},'')!=='newage'||T(function(){return S.war2.atWar(st);},false))return[];for(k in Z.L)if(k !=='far'&&Z.L[k].k)Z.L[k].k.forEach(function(q){if(q.o===1)m++;else if(q.o===2)h++;});return[{key:'shore:' + Z.h0,n:'The Shore Wars',a:'me',b:'=the rival emperor',g:'',h0:Z.h0,sc:Math.round((m - h)/ Math.max(4,m + h)*100),me:'a',story:1}];});
 function live(st){var L=T(function(){return V.live(st);},[])||[];return L.filter(function(d){return OWN[d.own]&&d.me&&(d.own !=='kw'||isKing(st));});}
 function recOf(st,d){return GX.byKey(st,d.key);}
-function wars(st){return live(st).map(function(d){var r=recOf(st,d);return r&&r.st >=4&&r.st < 7?{r:r.id,own:d.own,n:cap(V.title(st,r)),day:Math.max(1,Math.floor((st.h - d.h0)/ 24)+ 1),sc:d.sc==null?null:d.me==='b'?-d.sc:d.sc,story:d.story?1:0}:null;}).filter(Boolean);}
+function wars(st){return live(st).filter(function(d){return !(st.fall&&/^(briar|under|sunder)$/.test(d.own));}).map(function(d){var r=recOf(st,d);return r&&r.st >=4&&r.st < 7?{r:r.id,own:d.own,n:cap(V.title(st,r)),day:Math.max(1,Math.floor((st.h - d.h0)/ 24)+ 1),sc:d.sc==null?null:d.me==='b'?-d.sc:d.sc,story:d.story?1:0}:null;}).filter(Boolean);}
 function warOf(st,id){return wars(st).filter(function(w){return w.r===+id;})[0]||null;}
 function legPow(st){return isEmp(st)?T(function(){return PH.legionPow(st);},0)||0:0;}
 function rule(st){if(!isEmp(st))return '';var a=T(function(){return Q.on(st)?Q.rule(st,'senate','legion4'):'';},'');if(a==='council')return 'vote';return T(function(){return Q.on(st)&&G.U4&&G.U4.TW?Q.rule(st,'senate','warpow'):'';},'')||'emer';}
@@ -98826,9 +98972,14 @@ var LC={k:'',v:0};
 function legShare(st){if(!legOut(st))return 0;var k=(st.seed|0)+ ':' + Math.floor(st.h / 6)+ ':' + st.empire.legion;if(LC.k !==k){var a=raw(st),b=legPow(st);LC={k:k,v:b > 0?K.LEG*b / Math.max(1,a + b):0};}return LC.v;}
 function allIn(st,own){return live(st).some(function(d){return d.own===own&&foeOn(st,recOf(st,d));});}
 function foeOn(st,r){return !!(r&&r.fc&&r.fc.s==='on');}
+var SUP={isle:{sea:['The fleet feeds your camp','It carries men and bread to the isle and brings the wounded home.']},deep:{sea:['The fleet feeds the war below','It brings timber, powder and bread to the shafts.'],sky:['The airships guard the shafts','No swarm reaches the mouths of the tunnels while they hang there.']},
+fall:{sea:['The fleet takes the people off','It carries them away from the burning coasts, and your army can fight.'],sky:['The airships carry your army','They bring it from one front to the next before the line breaks.']},final:{sea:['The fleet holds the sea below','No supplies reach the other side by water.'],sky:['The airships hold the gangways','They keep the sky open between the ground and the Zenith.']}};
+SUP.under=SUP.briar=SUP.deep;SUP.sunder=SUP.final;
+function sup(st,arm){var o=cur(st),r=o&&V.rec(st,o.r),s=r&&SUP[r.own]&&SUP[r.own][arm];if(!s)return null;if(arm==='sky')return T(function(){return S.air.has(st)&&S.air.ships(st,'frigate').length;},0)?s:null;return T(function(){return st.navy.fl.some(function(f){return f.o==='t' + st.player.tid&&S.navy.fleet(st,f.id).pw > 0;});},false)?s:null;}
 function parts(st,arm){
 var o=cur(st),r=o&&V.rec(st,o.r),L=[],k,n=0;if(!o)return L;var s=legShare(st);if(s > 0.001)L.push({k:'legion',n:'The Legion marches with you',v:s});
 for(k in o.arms)if(k !==arm&&o.arms[k]!=null&&st.h - o.arms[k]<=K.OPEN){L.push({k:'open',n:k==='sea'?'The fleet opened the way':k==='sky'?'The airships broke their forts':'The army holds their harbors',v:K.ARM});n++;}
+['sea','sky'].forEach(function(a){var z=a !==arm&&!(o.arms[a]!=null&&st.h - o.arms[a]<=K.OPEN)?sup(st,a):null;if(z)L.push({k:'cov',n:z[0],v:K.COV});});
 if(o.mo)L.push({k:'mo',n:o.mo > 0?'The war runs your way':'The last battles weigh on them',v:o.mo*K.MO});if(o.e&&o.e.k===arm&&st.h <=o.e.till)L.push({k:'edge',n:'What you decided',v:o.e.v});if(foeOn(st,r))L.push({k:'foe',n:'The enemy is all in',v:-K.FC.M});return L;}
 function mul(st,arm){if(!st||!st.tw||!st.tw.on||BU)return 1;var m=1;parts(st,arm).forEach(function(p){m*=1 + p.v;});return m;}
 REG.wrap('playerArmyPower','warmode.playerArmyPower#1',function(next,st,troops,mode){var p=next(st,troops,mode);return st&&st.tw&&st.tw.on&&mode !=='def'&&!BU?p*mul(st,'land'):p;});
@@ -98915,7 +99066,14 @@ function armU(id){var u=CX.U[CX.pre(id)];return u?ARM[u.b]||'land':'land';}
 function draw(st,to,n){var a=['wall','rush','quiet'],b=['bend','gap','fresh'],c=['brk','stand','dusk'],s=String(to);return[a[Math.floor(hf(st,s,n,1)*3)],b[Math.floor(hf(st,s,n,2)*3)],c[Math.floor(hf(st,s,n,3)*3)]];}
 var T0={land:{wall:['A wall of roots','Briar, higher than a house, with blossoms in it. Something breathes behind it.'],rush:['The wood comes at you','War beasts in front, and behind them a line of leaf shields, running.'],quiet:['The birds have stopped','Moss, warm light, no guards. The ground gives a little under your boots.']},sea:{wall:['A harbor grown shut','Roots as thick as masts lie across the harbor mouth. Their ships sleep behind them.'],rush:['Leaf sails, straight at you','Their ships are alive, and they are angry.'],quiet:['Green water','The sea is full of leaves. Nobody can say where they come from.']}};
 var T1={land:{bend:['Your center bends','Roots come up between the ranks. The wings still hold.'],gap:['A gap opens','Two of their companies drift apart. An old song has stopped in the middle.'],fresh:['Leaves on the hill','A second host has come out of the wood. It is not in line yet.']},sea:{bend:['Your line breaks','Vines hold three ships in the middle, and theirs push in.'],gap:['Their line opens','Two of their ships have grown together and cannot come free.'],fresh:['More leaf sails','Another floating city turns toward you, with its ships around it.']}};
-function thornO(st){var o=cur(st),r=o&&V.rec(st,o.r);return !!(r&&r.own==='crusade');}
+var FT0={veiled:{land:{wall:['White walls in the fog','Coral and black stone, and on every step a lantern. Nobody calls out to you.'],rush:['Out of the fog, without a sound','White masks, hundreds of them, and not one of them is shouting.'],quiet:['One lantern','It hangs on a pole in the middle of the beach. There are no footprints around it.']},sea:{wall:['The drowned fleet lies in a ring','Old hulls, side by side, with a lamp on each of them.'],rush:['Grey sails against the wind','They come, and no wind drives them.'],quiet:['A bell under the water','You hear it clearly. Your pilot says there is nothing down there.']}},
+hive:{land:{wall:['A wall of wax','The passage is closed from floor to roof. Behind it, something taps.'],rush:['The floor moves','They come along the walls and the roof as well.'],quiet:['The humming has stopped','It is warm down here, and very still. The dust on the ground trembles.']},sky:{wall:['A cloud that does not drift','Thousands of wings, close together, over one place.'],rush:['The swarm turns','All of it, at once, toward you.'],quiet:['An empty sky','One drone circles high above, and looks.']}},
+star:{land:{wall:['Fallen glass','It stands in the field like a town, and there is light in it.'],rush:['The splinters come together','They slide over the ground toward your line.'],quiet:['Your shadow is late','It moves a moment after you do. The dogs will not go on.']},sky:{wall:['A wall of cold light','It hangs there, and your compass turns in a circle.'],rush:['They fall upward','Out of the ruins on the ground, straight at your keels.'],quiet:['A star where none should be','It gets a little bigger while you look.']},sea:{wall:['The sea is glass','The waves stand still, and something waits behind them.'],rush:['The water cracks','The cracks run toward your ships.'],quiet:['No reflection','The moon is up, and the water does not show it.']}}};
+var FT1={veiled:{land:{bend:['Your center bends','The men in the middle hear somebody say their names. The wings still hold.'],gap:['A gap opens','Their lanterns drift apart. Between them is only fog.'],fresh:['More lanterns on the cliff','They come down the stairs, one behind the other.']}},
+hive:{land:{bend:['Your center bends','The floor under your middle gives way. The wings still hold.'],gap:['A gap opens','Two of their streams lose each other at a pillar.'],fresh:['A new gallery breaks open','They pour out of it, and they are not in order yet.']}},
+star:{land:{bend:['Your center bends','The men in the middle stare into the glass. The wings still hold.'],gap:['A gap opens','One of the great shards has burst. Behind it lies open ground.'],fresh:['Another one falls','It strikes behind their line and begins to open.']}}};
+function foeK(st){var o=cur(st),r=o&&V.rec(st,o.r);return r&&FOE[r.own]||'';}
+function words3(st,i,arm,s){var f=foeK(st),M=f==='thorn'?[T0,T1][i]:f?[FT0,FT1][i][f]:null;return M&&M[arm]&&M[arm][s]||null;}
 function townT(to){return CX.pre(String(to))==='thorn'?CX.rest(String(to)):null;}
 function townId(a){return isNaN(+a)?a:+a;}
 function fateB(st,id,part){
@@ -98924,7 +99082,7 @@ d=!w.sc?'Nobody has scouted this place. Your men have seen lights behind the wal
 return{s:'fate',fate:1,type:w.type,t:'What becomes of them?',d:d,who:w,voices:M.voices(st),o:W.map(function(z){return{k:z.k,n:z.n,d:z.d +(z.salt?' It takes ' + fmt(z.salt)+ ' saltpeter.':''),why:z.why,p:0,v:0,x:M.after(z.k,w.type==='drift')};})};}
 function roeWay(st,F){var q=T(function(){return st.th.wr.roe;},'disc'),ok1=function(k){return F.o.some(function(z){return z.k===k&&!z.why;});};return q==='spare'&&ok1('spare')?'spare':q==='burn'&&ok1('burn')?'burn':q==='burn'&&ok1('sink')?'sink':ok1('occupy')?'occupy':(F.o.filter(function(z){return !z.why;})[0]||{}).k||null;}
 function table(st,a){
-var o=cur(st),arm=armU(String(a&&a.ids&&a.ids[0]||'own')),D;if(!o)return null;D=draw(st,a&&a.to||'',st.tw.n);return{arm:arm,n:st.tw.n,m:Math.round((mul(st,arm)- 1)*100),parts:parts(st,arm).map(function(p){return{n:p.n,v:Math.round(p.v*100),k:p.k};}),foe:thornO(st)?'thorn':'',beats:D.map(function(s,i){var fb=i===2&&townT(a&&a.to)!=null?fateB(st,townT(a.to),a.part):null;if(fb)return fb;var q=(i < 2&&thornO(st)&&[T0,T1][i][arm]||[B0,B1,B2][i][arm])[s];return{s:s,t:q[0],d:q[1],o:OPT[i].map(function(z){var p=z[0]==='back'?null:PAY[s][z[0]];return{k:z[0],n:z[1][arm],d:z[2],p:p,v:p==null?0:Math.round(PV[p]*100),x:p==null?'You turn back in good order.':AFTER[s][z[0]]};})};})};}
+var o=cur(st),arm=armU(String(a&&a.ids&&a.ids[0]||'own')),D;if(!o)return null;D=draw(st,a&&a.to||'',st.tw.n);return{arm:arm,n:st.tw.n,m:Math.round((mul(st,arm)- 1)*100),parts:parts(st,arm).map(function(p){return{n:p.n,v:Math.round(p.v*100),k:p.k};}),foe:foeK(st),beats:D.map(function(s,i){var fb=i===2&&townT(a&&a.to)!=null?fateB(st,townT(a.to),a.part):null;if(fb)return fb;var q=i < 2&&words3(st,i,arm,s)||[B0,B1,B2][i][arm][s];return{s:s,t:q[0],d:q[1],o:OPT[i].map(function(z){var p=z[0]==='back'?null:PAY[s][z[0]];return{k:z[0],n:z[1][arm],d:z[2],p:p,v:p==null?0:Math.round(PV[p]*100),x:p==null?'You turn back in good order.':AFTER[s][z[0]]};})};})};}
 function auto(st,a){
 var n=st.tw?st.tw.n:0,D=draw(st,a&&a.to||'',n),sk=K.SKILL +(legOut(st)?0.12:0),F=townT(a&&a.to)!=null?fateB(st,townT(a.to),a.part):null;return D.map(function(s,i){if(F&&i===2)return roeWay(st,F);var L=Object.keys(PAY[s]),best=L.filter(function(k){return PAY[s][k]===2;})[0];return hf(st,a&&a.to||'',n,11 + i)< sk?best:L.filter(function(k){return PAY[s][k]===0;})[0];});}
 REG.action('twStrike',function(st,a){
@@ -98955,18 +99113,19 @@ function kinds(st){var o=['land'];if(st.navy&&st.navy.fl.some(function(f){return
 function brk(st,r){r.fc.s='broken';var o=cur(st);if(o&&o.r===r.id){o.mo=cl(o.mo + 2,-K.MOX,K.MOX);log(st,'Their great campaign is broken.',1);}r.we[r.me==='a'?1:0]=cl(r.we[r.me==='a'?1:0]+ 8,0,90);S.news(st,'The great campaign of ' + GX.nm(st,r.me==='a'?r.b.l:r.a.l)+ ' is broken.','war',-1);}
 function day(st){
 if(!gate(st))return;live(st).forEach(function(d){var r=recOf(st,d),f,L,k,sc;if(!r||r.st < 4||r.st >=7)return;f=r.fc;sc=d.sc==null?0:d.me==='b'?-d.sc:d.sc;var o=cur(st);if(o&&o.r===r.id){var i=r.me==='b'?1:0;r.we[i]=cl(Math.round((r.we[i]+ K.TIRE)*100)/ 100,0,90);}
-if(!f){if(!/^(empires|ow|sw|crusade)$/.test(d.own)||st.h - r.h0 < K.FC.D*24||sc >=60||hf(st,'fc' + r.id,Math.floor(st.h / 24),3)> K.FC.P)return;L=kinds(st).filter(function(x){return x !=='sky'||d.own==='sw';});k=L[Math.floor(hf(st,'fk' + r.id,1,5)*L.length)];r.fc={k:k,h0:st.h + K.FC.WARN,h1:st.h + K.FC.WARN + K.FC.DAYS*24,s:'warn'};S.mail(st,{kind:'warning',title:foeN(st,r)+ ' is going all in',body:'Your scouts say the same everywhere: ' + FT[k][0]+ '. In two days they come, with everything they have, for ' + K.FC.DAYS + ' days.\n\n' + FT[k][1]+ ' If you are far ahead, their own houses may call it home.' +(o?'':'\n\nIn the War Room you can answer with everything of yours: War Mode.'),data:{ph:1}});return;}
+if(!f){if(!/^(empires|ow|sw|crusade|isle|deep|under|briar)$/.test(d.own)||st.h - r.h0 < K.FC.D*24||sc >=60||hf(st,'fc' + r.id,Math.floor(st.h / 24),3)> K.FC.P)return;L=kinds(st).filter(function(x){return x !=='sky'||d.own==='sw';});k=L[Math.floor(hf(st,'fk' + r.id,1,5)*L.length)];r.fc={k:k,h0:st.h + K.FC.WARN,h1:st.h + K.FC.WARN + K.FC.DAYS*24,s:'warn'};S.mail(st,{kind:'warning',title:foeN(st,r)+ ' is going all in',body:'Your scouts say the same everywhere: ' + FT[k][0]+ '. In two days they come, with everything they have, for ' + K.FC.DAYS + ' days.\n\n' + FT[k][1]+ ' If you are far ahead, their own houses may call it home.' +(o?'':'\n\nIn the War Room you can answer with everything of yours: War Mode.'),data:{ph:1}});return;}
 if(f.s==='warn'&&st.h >=f.h0){f.s='on';S.news(st,foeN(st,r)+ ' has gone all in: ' + FT[f.k][0]+ '.','war',-1);}if(f.s !=='on')return;if(sc >=K.FC.HOME&&hf(st,'fh' + r.id,Math.floor(st.h / 24),7)< 0.3){f.s='home';S.news(st,'The houses of ' + GX.nm(st,r.me==='a'?r.b.l:r.a.l)+ ' have refused more men. Their great campaign turns back.','war',-1);return;}if(st.h >=f.h1){f.s='over';S.news(st,'The great campaign of ' + GX.nm(st,r.me==='a'?r.b.l:r.a.l)+ ' has run out of breath.','war',-1);return;}shift(st,r,-K.FC.DR);});}
 REG.on('hourly',hour,'warmode.hour#1');REG.on('daily',day,'warmode.day#1');
 function noCrew(st,id){return T(function(){var f=S.navy.fleet(st,+String(id).split(':')[1]);return !!(f&&f.mine&&!(f.pw > 0));},false);}
 function mineT(st,own,L){var p=PLACE[own];if(p)return L.filter(function(t){return p.test(t.id);});return L.filter(function(t){return !/^(camp|scout|lv|rally|kd|patrol|trade|lanes|town|beach|bay|castle)\b/.test(t.id)&&!/begins a war/.test(t.d||'');});}
-function targets(st,id){var o=cur(st),r=o&&V.rec(st,o.r),L;if(!o||!r)return[];L=T(function(){return C.targets(st,id,'attack');},[])||[];return mineT(st,r.own,L).filter(function(t){return CX.pre(t.id)!=='gw'||(S.act(st,'gwSend',{id:+CX.rest(t.id),from:'home',part:0.8,dry:1})||{}).ok;}).slice(0,8);}
+REG.action('twPost',function(st,a){var o=cur(st),to=String(a&&a.to||''),t=o&&targets(st,'own').filter(function(x){return x.post&&x.id===to;})[0],r;if(!o)return no('You are not in War Mode.');if(!t)return no('Nobody is needed there now.');if(PLACE.fall.test(to))r=S.hooks.act.fsSend(st,{f:CX.rest(to),pc:25});else r=CX.more.filter(function(m){return m.k==='wkdock';})[0].give(st,'','defend',to,1);if(r&&r.ok)log(st,'Your men stand at ' + t.n.replace(/^The /,'the ')+ '.',0);W.clear();return r||no('It could not be done.');});
+function targets(st,id){var o=cur(st),r=o&&V.rec(st,o.r),L;if(!o||!r)return[];if(r.own==='final'&&id==='own'){L=(T(function(){return C.targets(st,id,'defend');},[])||[]).filter(function(t){return t.id==='wkdock';});if(L.length)return L.map(function(t){return Object.assign({},t,{post:1,j:'win'});});}if(r.own==='fall')return id !=='own'?[]:(T(function(){return C.targets(st,id,'defend');},[])||[]).filter(function(t){return PLACE.fall.test(t.id);}).map(function(t){return Object.assign({post:1},t);}).sort(function(a,b){var Q={lose:0,even:1,win:2};return Q[a.j]- Q[b.j];});L=T(function(){return C.targets(st,id,'attack');},[])||[];return mineT(st,r.own,L).filter(function(t){return CX.pre(t.id)!=='gw'||(S.act(st,'gwSend',{id:+CX.rest(t.id),from:'home',part:0.8,dry:1})||{}).ok;}).slice(0,8);}
 var JR={win:3,even:2,'':1,lose:0};
-function best(st,id,seen){var L=targets(st,id).filter(function(t){return !seen[t.id]&&t.j !=='lose'&&!t.later;});L.sort(function(a,b){return JR[b.j||'']- JR[a.j||''];});return L[0]||null;}
+function best(st,id,seen){var L=targets(st,id).filter(function(t){return !seen[t.id]&&!t.post&&t.j !=='lose'&&!t.later;});L.sort(function(a,b){return JR[b.j||'']- JR[a.j||''];});return L[0]||null;}
 function advise(st){
 var o=cur(st),S1=[],seen={},U,by={sea:[],sky:[],land:[]};if(!o)return{s:[]};U=C.list(st).filter(function(u){return !T(function(){return C.can(st,u.id);},{attack:'x'}).attack;});U.forEach(function(u){by[ARM[u.b]||'land'].push(u);});
 ['sea','sky','land','land'].forEach(function(arm){var c=null;by[arm].forEach(function(u){var t=best(st,u.id,seen);if(t&&(!c||JR[t.j||'']> JR[c.t.j||'']))c={u:u,t:t};});if(!c||S1.length >=4)return;seen[c.t.id]=1;if(S1.some(function(s){return s.ids[0]===c.u.id;})&&arm !=='land')return;S1.push({ids:[c.u.id],do:'attack',to:c.t.id,tn:c.t.n,j:c.t.j||'',part:0.8,at:'',who:c.u.n,arm:arm,d:c.t.d});});
-return{s:S1,t:S1.length?'':'Your generals see nothing today that could be won. They want ships, men or a day of rest.'};}
+return{s:S1,t:S1.length?'':T(function(){return V.rec(st,o.r).own;},'')==='fall'?'Nobody can attack the sky. Send your army where the line is weakest, and keep enough of it at home.':'Your generals see nothing today that could be won. They want ships, men or a day of rest.'};}
 function lgV(st){if(!isEmp(st))return null;var t=st.tw||{},L=t.lg,m=lgAsk(st),p=legPow(st),v=rule(st);return{p:st.empire.legion===1?'one cohort':fmt(st.empire.legion||0)+ ' cohorts',has:p > 0?1:0,out:legOut(st)?1:0,s:L?L.s:'',left:L&&L.till?Math.max(0,L.till - st.h):0,rule:v,vote:m?1:0,share:Math.round(legShare(st)*100),ask:askWhy(st),say:v==='ruler'?'You send the Legion alone.':v==='vote'?'The houses must agree first.':'You may send it at once. The houses must agree within ' + K.OK_D + ' days.',wait:t.lgn > st.h?Math.ceil((t.lgn - st.h)/ 24):0};}
 function fcV(st,r){var f=r&&r.fc;if(!f||f.s !=='warn'&&f.s !=='on')return null;return{k:f.k,s:f.s,t:cap(FT[f.k][0])+ '.',a:FT[f.k][1],left:(f.s==='warn'?f.h0:f.h1)- st.h};}
 function strN(st){var n=0,k,F=st.navy?st.navy.fl.filter(function(f){return f.o==='t' + st.player.tid;}):[],s=0;for(k in st.player.troops)n +=Math.max(0,st.player.troops[k]||0);F.concat(st.oc&&st.oc.fl?st.oc.fl.filter(function(f){return f.o==='t' + st.player.tid;}):[]).forEach(function(f){for(var q in f.s)s +=f.s[q];});return{men:n,ships:s,air:T(function(){return S.air.has(st)?S.air.ships(st,'frigate').length:0;},0)};}
@@ -98974,8 +99133,8 @@ function view(st){
 if(!gate(st))return{on:false,w:[],can:0};var t=st.tw||{},o=cur(st),L=wars(st),N=strN(st),v={on:true,h:st.h,war:null,w:L,can:0,why:'',n:N,men:fmt(N.men),leg:lgV(st),king:isKing(st)?1:0,emp:isEmp(st)?1:0,rec:(t.rec||[]).map(function(r){return Object.assign({},r);}),prod:Math.round((1 - K.PROD)*100),guard:Math.round((1 - K.GUARD)*100),ret:K.COOL,era:S.eras&&S.eras.idx?S.eras.idx(st):1};
 v.why=whyNot(st,null)||(L.length?'':'Only a great war can be fought this way.');v.can=v.why?0:1;if(!o){v.fc=L.map(function(w){var f=fcV(st,V.rec(st,w.r));return f?Object.assign({r:w.r,n:w.n},f):null;}).filter(Boolean);return v;}
 var r=V.rec(st,o.r),w=warOf(st,o.r)||{r:o.r,n:r?cap(V.title(st,r)):'The war',sc:null,day:1,own:r&&r.own},U=T(function(){return C.list(st);},[]);
-v.war=Object.assign({},w,{foe:r?foeN(st,r):'',since:Math.floor((st.h - o.h0)/ 24)+ 1,mo:o.mo,w:o.w,x:o.x,men:fmt(Math.max(0,lost(st)- o.l0)),we:r?[Math.round(r.we[r.me==='b'?1:0]),Math.round(r.we[r.me==='b'?0:1])]:[0,0],L:o.L.slice(0,10),fc:fcV(st,r),n:w.n});
-v.arms=['land','sea','sky'].map(function(k){var us=U.filter(function(u){return(ARM[u.b]||'land')===k&&u.id !=='sc'&&u.id !=='legion';}),c=us.map(function(u){var z=T(function(){return C.can(st,u.id);},{});return{id:u.id,n:u.n,s:u.s,at:u.at,idle:u.idle?1:0,why:k==='sea'&&noCrew(st,u.id)?'It has no crew. Man it on the Navy page.':z.attack||''};});return{k:k,u:c,m:Math.round((mul(st,k)- 1)*100),p:parts(st,k).map(function(p){return{k:p.k,n:p.n,v:Math.round(p.v*100)};}),won:o.arms[k]!=null?Math.max(0,K.OPEN -(st.h - o.arms[k])):0};});
+v.war=Object.assign({},w,{foe:r?foeN(st,r):'',since:Math.floor((st.h - o.h0)/ 24)+ 1,mo:o.mo,w:o.w,x:o.x,men:fmt(Math.max(0,lost(st)- o.l0)),we:r?[Math.round(r.we[r.me==='b'?1:0]),Math.round(r.we[r.me==='b'?0:1])]:[0,0],L:o.L.slice(0,10),fc:fcV(st,r),n:w.n,look:r&&FOE[r.own]||''});
+v.arms=['land','sea','sky'].map(function(k){var sp=sup(st,k),us=U.filter(function(u){return(ARM[u.b]||'land')===k&&u.id !=='sc'&&u.id !=='legion';}),c=us.map(function(u){var z=T(function(){return C.can(st,u.id);},{});return{id:u.id,n:u.n,s:u.s,at:u.at,idle:u.idle?1:0,why:k==='sea'&&noCrew(st,u.id)?'It has no crew. Man it on the Navy page.':sp?sp[1]:r&&/^(fall|final)$/.test(r.own)&&u.id==='own'?'':r&&u.id==='guard'&&SUP[r.own]?'It stands beside your crown at home in this war.':r&&r.own==='isle'&&u.id==='own'?'Only an army that has landed on the isle can fight there. Ship more men on the page of the isle.':z.attack||''};});return{k:k,u:c,m:Math.round((mul(st,k)- 1)*100),p:parts(st,k).map(function(p){return{k:p.k,n:p.n,v:Math.round(p.v*100)};}),won:o.arms[k]!=null?Math.max(0,K.OPEN -(st.h - o.arms[k])):0};});
 v.kings=T(function(){return C.asks(st).filter(function(a){return a.id==='kings'&&a.b;}).length?1:0;},0);v.asks=T(function(){return C.asks(st).filter(function(a){return a.b;}).length;},0);return v;}
 if(S.paths&&Array.isArray(S.paths.side))S.paths.side.push(function(st){if(!st.tw||!st.tw.on)return null;var L=st.tw.lg;if(isEmp(st)&&L&&L.s==='yes'&&L.till&&L.till - st.h < 48&&!lgAsk(st))return{id:'twlg',n:'Your war powers run out',why:'The Legion comes home unless the houses renew them.',todo:'Less than two days are left.',go:{s:'warmode',p:{},label:'To the war table'}};return null;});
 REG.save('tw',{v:1,d:'Total War: War Mode (the war it is for, momentum, the arms, the battle table), the Legion\'s war powers, the last war reports. Absent until he first enters it.'});
@@ -99267,6 +99426,122 @@ Object.keys(DEV).forEach(function(n){REG.devOp(n,function(st,a){var r=DEV[n](st,
 if(S.dev){S.dev.registry=S.dev.registry||{};S.dev.registry.roots=Object.keys(DEV);}
 if(S.devmenu&&S.devmenu.catalog)REG.wrap('devmenu.catalog','roots.devmenu.catalog#1',function(next,st){var L=next.apply(null,[].slice.call(arguments,1))||[];if(!st||!st.th||!st.th.wr)return L;function It(op,t,s,a){return{id:op +(a?JSON.stringify(a):''),k:'trigger',t:t,s:s,op:op,a:a||{},ui:'roots'};}
 return L.concat([{id:'roots',n:'The Thornborn at his side',d:'mercy, companies, living ships',items:[It('rtMercy','He spared five towns','a friend of the groves',{n:5}),It('rtMercy','He burned four towns','they remember fire',{n:-4}),It('rtMercy','Neither','',{n:0}),It('rtCome','The companies come now','by his mercy'),It('rtAll','Every company he has room for',''),It('rtTired','They are tired','40 of 100'),It('rtRest','They are rested','and the groves may send the next')]}]);});
+})(typeof Sim !=='undefined'?Sim:null);
+
+/* ===== sim/world/wares.js ===== */
+(function(S){
+'use strict';
+if(!S||!S.items||!S.market||!S.reg||typeof G==='undefined'||!G.ITEMS||!G.ITEMS.NEW)return;
+var IT=S.items,MK=S.market,I=G.ITEMS,L=I.LIST,REG=S.reg.mod('wares',{file:'sim/world/wares.js',after:['market','items','legacy']}),RES=['food','wood','stone','iron'],FX=IT.fx={};
+function ok(m,d){return{ok:true,msg:m,data:d};}function no(m){return{ok:false,msg:m};}function fmt(n){return S.fmt(Math.round(n||0));}function cl(v,a,b){return v < a?a:v > b?b:v;}
+function T(f,d){try{return f();}catch(e){return d;}}function age(st){return T(function(){return S.ages.id(st);},'mist');}function day(st){return Math.floor(st.h / 24);}
+function yieldOf(st,d){var R=S.prodRates(st),o={};(d.fx.r==='all'?RES:[d.fx.r]).forEach(function(r){o[r]=Math.max(0,Math.round((R[r]||0)*d.fx.h));});return o;}
+function words(o){return Object.keys(o).filter(function(r){return o[r]> 0;}).map(function(r){return fmt(o[r])+ ' ' + r;}).join(', ');}
+function wounded(st){var n=0,w=st.player.wounded||{},k;for(k in w)n +=w[k]||0;return n;}
+function best(st,ty){var b=1,t;for(t=1;t <=G.MAX_TIER;t++)if(S.tierUnlocked(st,t,ty))b=t;return b;}
+function throne(st){if(st.empire&&st.empire.emperor===st.player.tid)return 'empire';var q=T(function(){return S.phases._.myK(st);},null);return q&&q.king===st.player.tid?'k' + q.id:'';}
+FX.prod=function(st,k,d,a,n){var o=yieldOf(st,d),r;for(r in o)o[r]*=n;if(!words(o))return no('Your land makes nothing of that yet. Build first.');IT.take(st,k,n);S.addRes(st,o,true);return ok('The carts come in: ' + words(o)+ '.');};
+FX.heal=function(st,k,d){var n=wounded(st),P=st.player,w=P.wounded||{},x;if(!n&&!d.fx.v)return no('Nobody is wounded. Keep it for a worse day.');IT.take(st,k,1);for(x in w)if(w[x]> 0)P.troops[x]=(P.troops[x]||0)+ w[x];P.wounded={};if(d.fx.v)P.morale=cl((P.morale||0)+ d.fx.v,0,100);if(S.syncPlayerTown)S.syncPlayerTown(st);return ok(n?fmt(n)+ ' wounded are back on their feet.':'Clean beds for everybody. Morale ' + Math.round(P.morale)+ '.');};
+FX.troops=function(st,k,d){var P=st.player,n=Math.max(4,Math.round(S.marchCap(st,[])*d.fx.f)),ks=G.TROOP_KEYS;IT.take(st,k,1);ks.forEach(function(ty){var id=ty + best(st,ty);P.troops[id]=(P.troops[id]||0)+ Math.round(n / ks.length);});if(S.syncPlayerTown)S.syncPlayerTown(st);return ok(fmt(Math.round(n / ks.length)*ks.length)+ ' volunteers stand in the yard. They have brought their own spoons.');};
+FX.bundle=function(st,k,d,a,n){var t=[];IT.take(st,k,n);Object.keys(d.fx.items).forEach(function(i){IT.grant(st,i,d.fx.items[i]*n,d.n);t.push(d.fx.items[i]*n + ' x ' + L[i].n);});return ok('From the case: ' + t.join(', ')+ '.',{bundle:k});};
+FX.trust=function(st,k,d){var pd=MK.ensure(st).paid,t=throne(st);if(pd.press===day(st))return no('Once a day. Let them talk about today first.');IT.take(st,k,1);pd.press=day(st);if(t==='empire'){st.empire.trust=cl((st.empire.trust||0)+ d.fx.v,0,100);return ok('They read it in every street. The people\'s trust rises by ' + d.fx.v + '.');}if(t){T(function(){S.bill._.addTrust(st,t,d.fx.v);},0);return ok('They read it in every street. The people\'s trust rises by ' + d.fx.v + '.');}st.player.rep=cl((st.player.rep||0)+ d.fx.v,-100,100);return ok('People speak well of you. Your name rises by ' + d.fx.v + '.');};
+FX.tomeAll=function(st,k,d,a,n){var C=st.player.cmds||[];if(!C.length)return no('You have no commanders yet. Recruit one at the Tavern.');IT.take(st,k,n);if(S.cmdXP)C.slice().forEach(function(c){S.cmdXP(st,[c.id],d.fx.xp*n);});else C.forEach(function(c){c.xp=(c.xp||0)+ d.fx.xp*n;});return ok('They listened until the candles were gone. ' + C.length +(C.length===1?' commander gains ':' commanders gain ')+ fmt(d.fx.xp*n)+ ' experience each.');};
+function bo(st,k){return st&&st.items?IT.boost(st,k):0;}
+REG.wrap('prodRates','wares.prodRates#1',function(next,st){var o=next.apply(this,[].slice.call(arguments,1)),b=bo(st,'prod');if(b&&o)['food','wood','stone','iron','gold'].forEach(function(r){if(o[r]> 0)o[r]=Math.round(o[r]*(1 + b));});return o;});
+REG.wrap('researchTime','wares.researchTime#1',function(next,st){var t=next.apply(this,[].slice.call(arguments,1)),b=bo(st,'study');return b?t /(1 + b):t;});
+function letter(st){
+var X=MK.ensure(st),pd=X.paid,a=I.AGES.indexOf(age(st)),due,its={},first;if(a < 1||st.ended)return 0;if(!pd.wares)pd.wares={};
+due=I.AGES.slice(1,a + 1).filter(function(x){return !pd.wares[x];});if(!due.length)return 0;first=due.length > 1;
+due.forEach(function(x){pd.wares[x]=1;var c=O(x).filter(function(k){return L[k].cat==='case';})[0];if(c)its[c]=1;});
+var n=due.reduce(function(s,x){return s + O(x).length;},0),now=due[due.length - 1],some=O(now).filter(function(k){return L[k].cat==='boost'||L[k].cat==='legend';}).slice(0,4).map(function(k){return L[k].n;});
+MK.award(st,{items:its},first?'new wares of the ages':'new wares of ' + I.AGE_N[now],{mail:1,title:first?'The traders have new wares':'New wares: ' + I.AGE_N[now],body:'The traders have brought ' + n + ' things to the Market that nobody has sold here before' +(first?'':' ' + 'this age')+ ': ' + some.join(', ')+ ' and more. They send you ' +(first?'a case from every age you have seen':'the first case')+ ', with what is inside written on the lid.'});
+return n;
+}
+function O(x){return I.NEW.filter(function(k){return L[k].age===x;});}
+REG.on('hourly',function(st){if(st.h%24 !==10||!st.player)return;try{letter(st);}catch(e){if(typeof console !=='undefined')console.error('[wares]',e&&e.stack||e);}},'wares.hourly#1');
+if(S.worlds&&S.worlds.summary)S.worlds.summary('wares.hourly#1',{w:'home',tier:'full',d:'the letter about the new wares of an age, once an age'});
+S.wares={yieldOf:yieldOf,words:words,letter:letter,of:O,best:best,throne:throne};
+var DEV={
+waGive:function(st,a){var ks=a.k?[a.k]:I.NEW.filter(function(k){return a.all||I.avail(st,k)&&(!a.age||L[k].age===a.age);}),n=+a.n||1;ks=ks.filter(function(k){return L[k];});if(!ks.length)return no('None of them belongs to this age yet.');ks.forEach(function(k){IT.grant(st,k,n,'dev');});return ok(ks.length + ' new wares are in the Bag.');},
+waLetter:function(st){var pd=MK.ensure(st).paid,n;pd.wares={};n=letter(st);return n?ok('The letter is here: ' + n + ' wares.'):no('The first age has no new wares.');},
+waChests:function(st,a){var n=+a.n||50;[1,2,3,4].forEach(function(t){IT.grant(st,G.MARKET.CHEST_NAMES[t],n,'dev');});['gear1','gear2','gear3','gear4','gear5','gear6'].forEach(function(k){IT.grant(st,k,Math.ceil(n / 5),'dev');});return ok(4*n + ' chests and ' + 6*Math.ceil(n / 5)+ ' crates.');}
+};
+Object.keys(DEV).forEach(function(n){REG.devOp(n,function(st,a){var r=DEV[n](st,a||{});if(r.ok)st.dev=true;return r;});});
+if(S.dev){S.dev.registry=S.dev.registry||{};S.dev.registry.wares=Object.keys(DEV);}
+if(S.devmenu&&S.devmenu.catalog)REG.wrap('devmenu.catalog','wares.devmenu.catalog#1',function(next,st){var C=next.apply(null,[].slice.call(arguments,1))||[];if(!st)return C;function It(op,t,s,a){return{id:op + JSON.stringify(a||{}),k:'trigger',t:t,s:s,op:op,a:a||{},ui:'bag'};}return C.concat([{id:'wares',n:'New wares and chests',d:'the items of the later ages, heaps of chests',items:[It('waGive','The wares of the ages so far','one of each into the Bag'),It('waGive','All new wares','one of each, every age',{all:1}),It('waLetter','The traders\' letter','the cases of the ages so far'),It('waChests','Two hundred chests','and sixty crates, to open at once',{n:50})]}]);});
+})(typeof Sim !=='undefined'?Sim:null);
+
+/* ===== sim/world/legacy.js ===== */
+(function(S){
+'use strict';
+if(!S||!S.world||!S.world._||!S.reg||!S.ages||typeof G==='undefined')return;
+G.LW.LEGACY=G.LW.LEGACY===undefined?true:G.LW.LEGACY;
+var W=S.world,I=W._,T=I.T,X=S.bill&&S.bill._,PH=S.phases&&S.phases._,VER=1;
+var REG=S.reg.mod('legacy',{file:'sim/world/legacy.js',after:['world_memory','war2','wkz','gq','thorns','roots','consti_army']});
+var K=REG.knobs('LEGACY',{CAP:0.08,GATE:[1,13],ARMY_D:6,DOCK_Y:372,SHUT:0.04,CREW:0.02,HIRE:0.03,FOOD:0.12});
+var AGES=['mist','isle','newage','thorns','ground','sky','mirror'];
+function ok(m,d){return Object.assign({ok:true,msg:m},d||{});}function no(m){return{ok:false,msg:m};}function fmt(n){return S.fmt(Math.round(n||0));}function cl(v,a,b){return v < a?a:v > b?b:v;}
+function on(st){return !!(G.LW.ON&&G.LW.LEGACY&&st&&st.player);}function age(st){return S.ages.id(st);}function ix(a){return AGES.indexOf(a);}function gold(st){return T(function(){return I.gold(st);},false);}
+function emp(st){return !!(st.empire&&st.empire.emperor===st.player.tid);}function trust(st,v){if(emp(st))st.empire.trust=cl((st.empire.trust||0)+ v,0,100);else{var q=T(function(){return PH.myK(st);},null);if(q&&q.king===st.player.tid&&X)T(function(){X.addTrust(st,'k' + q.id,v);},0);}}
+function most(st){var k0=null,P=st.player.troops||{};Object.keys(P).sort().forEach(function(k){if(P[k]> 0&&(!k0||P[k]> P[k0]))k0=k;});return k0;}function men(st){var n=0,P=st.player.troops||{};for(var k in P)n +=Math.max(0,P[k]||0);return n;}
+function recruit(st,f){var k=most(st),n=Math.max(1,Math.round(men(st)*f));if(!k)return 0;st.player.troops[k]+=n;if(S.syncPlayerTown)S.syncPlayerTown(st);return n;}
+var CH={
+gate:{age:'mist',t:'The road is full',dflt:'strong',w:'The captain of the gate',d:'The mist stands behind the last houses. On the road to your gate are the people of the towns that are already gone, with carts, with lanterns, with children on their shoulders. The captain has his hand on the windlass and looks up at you.',
+o:[{k:'all',e:'road',n:'Hold it open for everybody',d:'They will eat what you have saved for the siege. They will also carry stones.'},{k:'strong',e:'spear',n:'Only those who can fight',d:'More spears on the wall. The others stand beside the road and watch them go in.'},{k:'shut',e:'bar',n:'Shut it',d:'Your walls and your bread stay whole. You will hear them knock.'}],
+open:function(st){var A=st.apoc,t=st.towns&&st.towns[st.player.tid];return !!(A&&!A.siege&&!A.result&&age(st)==='mist'&&st.phase===5&&t&&!t.ru&&st.h >=A.h0 + K.GATE[0]&&st.h < A.h0 + K.GATE[1])?st.apoc.h0 + K.GATE[1]:0;},
+go:function(st,k){var f=st.player.res;if(k==='all'){var n=Math.round((f.food||0)*K.FOOD);f.food=(f.food||0)- n;trust(st,2);return 'They came in until the mist touched the last cart. ' + fmt(n)+ ' food is gone by evening, and every hand in the town carries stones.';}if(k==='strong'){var m=recruit(st,K.CREW);return fmt(m)+ ' of them took a spear and did not look back. The windlass turned while the others were still walking.';}trust(st,-2);return 'The gate is shut. For an hour they knocked. Then they stopped.';},
+them:'Nobody could find you, and the mist was there. The captain let in whoever could hold a spear, and then he turned the windlass himself.'},
+army:{age:'newage',t:'An army without a war',dflt:'home',w:'Your marshal',d:'The peace is signed. In the meadow behind the harbor sit the men of the other empire, in rows, without weapons. They have not been told anything yet. Your officer holds the paper, and it is still empty.',
+o:[{k:'home',e:'road',n:'Send them home',d:'With bread for the road. They will tell their villages who gave it to them.'},{k:'hire',e:'coat',n:'Offer them your coat',d:'Good soldiers, who know your old enemy from inside. Your own veterans will not sit at their table for a while.'},{k:'chain',e:'chain',n:'Put them to work',d:'The quarries and mines need hands for years. They will remember it too.'}],
+open:function(st){var o=st.war2&&st.war2.out;return o&&/newage|thorns/.test(age(st))&&st.h >=o.h + 3&&st.h < o.h + K.ARMY_D*24?o.h + K.ARMY_D*24:0;},
+go:function(st,k){var o=st.war2.out,e=o&&o.succ&&o.succ.id;if(k==='home'){T(function(){S.na.per.add(st,e,S.na.per.SLOT.favor,2);},0);trust(st,1);return 'They did not believe it at first. Then the front row stood up. By evening the meadow was empty, and somebody had folded your flag and laid it on a stone.';}if(k==='hire'){var m=recruit(st,K.HIRE);return fmt(m)+ ' took the coat. They march a little differently than yours. In a year nobody will see it any more.';}trust(st,-2);T(function(){S.na.per.add(st,e,S.na.per.SLOT.harm,2);},0);['stone','iron'].forEach(function(r){st.player.res[r]=Math.round((st.player.res[r]||0)*1.08);});return 'They walked to the quarries in the rain, in one long line. The first stone came down the road three days later.';},
+them:'You said nothing, and the men were hungry. Your marshal gave them bread and a pass, and sent them home.'},
+dock:{age:'mirror',t:'Behind the rope',dflt:'shelter',w:'The harbor master of the Zenith',d:'The war for the ship is not over, and there they stand: the families of the other side, behind a rope at the gangway. They followed their people up here, and now the fighting is below them. Nobody knows what will be left of the world when the ship has flown.',
+o:[{k:'aboard',e:'ship',n:'Let them aboard',d:'Less room, less air, and the children of your enemies at your table, all the way to the moon.'},{k:'shelter',e:'tent',n:'Bring them down to your city',d:'Warm rooms and soup. They will watch the ship fly from your walls.'},{k:'ashore',e:'rope',n:'The rope stays',d:'Whoever fights against you does not fly with you.'}],
+open:function(st){var Z=st.wkz,w=Z&&Z.war;return w&&!Z.ln&&T(function(){return S.wkf.fac(st);},'')&&T(function(){return S.wake.year(st);},0)>=K.DOCK_Y?st.h + 999:0;},
+go:function(st,k){if(k==='aboard'){trust(st,1);return 'A girl took the rope down herself and handed it to your guard. He did not know where to put it.';}if(k==='shelter'){var g=Math.round((st.player.res.gold||0)*0.04);st.player.res.gold -=g;trust(st,1);return 'The airships went down with their lamps lit. ' + fmt(g)+ ' gold for beds, bread and wood.';}trust(st,-2);return 'The rope stayed where it was. They did not shout. That was worse.';},
+them:'The ship was ready, and they were still standing there. Your harbor master sent the airships down with them, to the warm houses below.'}};
+function pend(st){var s=st.lgc,p=s&&s.p;return p&&!s.c[p.id]?p:null;}
+function settle(st,id,k,by){var s=st.lgc,C=CH[id],o=C.o.filter(function(x){return x.k===k;})[0],t;s.c[id]={k:k,h:st.h,by:by};s.p=null;t=T(function(){return C.go(st,k);},'');if(S.history)S.history(st,{gate:{all:'The gate stayed open until the mist touched the last cart.',strong:'Only those who could hold a spear were let in before the gate closed.',shut:'The gate was shut, and people were still on the road.'},army:{home:'The beaten army of the other empire was sent home with bread.',hire:'The beaten army of the other empire took his coat.',chain:'The beaten army of the other empire went to the quarries.'},dock:{aboard:'The families of the other side were let aboard the voyage ship.',shelter:'The families of the other side were brought down from the Zenith.',ashore:'The families of the other side stayed behind the rope.'}}[id][k]);void o;return t;}
+REG.action('lgChoose',function(st,a){var p=pend(st),C=p&&CH[p.id];if(!p||a&&a.id&&a.id !==p.id)return no('That moment has passed.');if(!C.o.some(function(x){return x.k===a.k;}))return no('Choose one of the three.');var t=settle(st,p.id,a.k,'me');W.clear();return ok(t,{data:{id:p.id,k:a.k}});});
+REG.action('lgSeen',function(st){if(st.lgc)st.lgc.seen=st.lgc.L.length;return ok('');});
+function shore(st){var L=st.shore&&st.shore.L,t=0,w=0;if(L)['amber','jade','pearl'].forEach(function(l){(L[l]&&L[l].k||[]).forEach(function(k){if(k.o !==1)return;if(k.how==='c'||k.how==='w')w++;else t++;});});return{t:t,w:w};}
+function pick(st,id,M){var c=st.lgc&&st.lgc.c[id];return c&&M[c.k]?M[c.k]:null;}
+var DEF={
+mist:function(st){return[pick(st,'gate',{all:{id:'gate',t:'The families of the road',d:'They came in with carts on the last day and never left. Half the bakers of your town and most of its stubbornness come from them.',b:{food:0.03,def:0.02}},strong:{id:'gate',t:'The Spears of the Gate',d:'They took a spear from you on the last day, and they kept it. Their sons stand at the same wall. They never speak about the road.',b:{atk:0.03}},shut:{id:'gate',t:'The song of the shut gate',d:'Your stores were never as full as after that day. There is a song about it. It stops when you come in.',b:{gold:0.03}}})];},
+isle:function(st){var H=st.hollow,x=H&&H.sx||{},went=H&&(H.bh||x.landed)||st.dom&&st.dom.sx&&(st.dom.sx.won||st.dom.sx.marches);return[went?{id:'isle',t:'The men from the white isle',d:'They sleep with a lamp burning. In a storm there is nobody you would rather have at the helm.',b:{atk:0.01,def:0.01}}:{id:'isle',t:'The sons who stayed',d:'They did not sail to the isle. The fields of their mothers were never sold, and there is bread.',b:{food:0.02}}];},
+newage:function(st){var s=shore(st);return[s.t + s.w?s.t >=s.w?{id:'shore',t:'The traders of the Shore',d:'You came to them with full ships. Their captains still stop at your harbor first.',b:{gold:0.03}}:{id:'shore',t:'The levies of the Shore',d:'You took their cities, and their sons learned to march under your flag. They are good. They do not sing.',b:{atk:0.02}}:null,army(st)];},
+thorns:function(st){var v=T(function(){return S.thorns.mercy.level(st);},2),n=T(function(){return S.thorns.mercy.view(st).n;},{})||{};return[v >=3&&n.spare?{id:'named',t:'The towns with names',d:'You learned to say them, one after the other. Their groves stand along your roads now, and there is fruit.',b:{food:0.02,def:0.01}}:n.burn||n.sink?{id:'ash',t:'The black coast',d:'Nothing grows where the fires were. Your gunners learned their trade there.',b:{atk:0.02}}:null];},
+ground:function(st){var j=st.gq&&st.gq.jx||{};return[j.freed||j.burned?(j.freed||0)>=(j.burned||0)?{id:'woken',t:'The Awakened',d:'They were in the comb, and you brought them back. They hear a wall crack before anybody else does.',b:{def:0.03}}:{id:'silent',t:'The silent streets',d:'The Joined towns burned, and no brood came out of them. Nobody lives there. The soldiers who did it are hard as iron.',b:{atk:0.02}}:null];},
+sky:function(st){var L=st.reign&&st.reign.ls,a=0,b=0;Object.keys(L||{}).forEach(function(id){if(L[id].s==='sworn')a++;if(L[id].s==='broken')b++;});return[a + b?a >=b?{id:'sworn',t:'The sworn lands',d:'They gave their word when the sky was still whole, and they have kept it since. Their ships come in time.',b:{gold:0.03}}:{id:'broken',t:'The broken lands',d:'They bow. Their best went into your army, because there was nowhere else to go.',b:{atk:0.02}}:null];},
+mirror:function(){return[];}};
+function army(st){return pick(st,'army',{home:{id:'army',t:'Bread for the road',d:'The men of the other empire went home and told it. In their villages a loaf is still called by your name.',b:{gold:0.02,def:0.01}},hire:{id:'army',t:'The Grey Coats',d:'Once they fought against you. Their grandsons wear your coat and are insulted when somebody asks.',b:{atk:0.03}},chain:{id:'army',t:'The quarry road',d:'The best road in the realm, straight and dry. Nobody likes to walk on it at night.',b:{stone:0.05,iron:0.05}}});}
+function have(st,a,id){return st.lgc.L.some(function(x){return x.age===a&&x.id===id;});}
+function gather(st,a){var o=[];(T(function(){return DEF[a](st);},[])||[]).filter(Boolean).forEach(function(x){if(have(st,a,x.id))return;var r={id:x.id,age:a,t:x.t,d:x.d,b:x.b||{},h:st.h};st.lgc.L.push(r);o.push(r);});return o;}
+var OPEN={isle:'The mist is gone, and what it left is standing at your door.',newage:'A hundred years lie between. Some things crossed them.',thorns:'The long peace has begun, and it has brought its luggage.',ground:'The war with the Thornborn is over. It has not gone away.',sky:'The comb is silent. Above it, the first lamps burn with its light.',mirror:'The sky is quiet again. Look who is still here.'};
+function turn(st,a,old){
+var L=gather(st,old);if(!L.length)return;S.mail(st,{kind:'info',title:'What remains',body:OPEN[a]+ '\n\n' + L.map(function(x){return x.t.toUpperCase()+ '\n' + x.d;}).join('\n\n')+ '\n\nYou find them all under What the ages remember, on your table.',data:{ph:1}});if(st.lgc.c.army&&st.lgc.c.army.k==='chain'&&old==='newage'){var n=Math.round((st.player.res.iron||0)*0.05);st.player.res.iron=(st.player.res.iron||0)- n;S.news(st,'In the quarries the prisoners of the last war have put down their hammers. ' + fmt(n)+ ' iron is lost before somebody talks to them.','war',-1);}}
+function begin(st){var a=age(st),i=ix(a),j,n=0;st.lgc={v:VER,a:a,L:[],c:{},p:null,seen:0};for(j=0;j < i;j++)n +=gather(st,AGES[j]).length;if(n)S.mail(st,{kind:'info',title:'What the ages remember',body:'Your realm is older than most people in it. What you did in the ages before is not gone. It lives in streets and families, in songs and in bad dreams.\n\n' + st.lgc.L.map(function(x){return x.t.toUpperCase()+ '\n' + x.d;}).join('\n\n')+ '\n\nYou find them under What the ages remember, on your table.',data:{ph:1}});}
+function hour(st){
+if(!on(st)||st.ended&&age(st)!=='mirror')return;if(!st.lgc){if(age(st)==='mist'&&!st.apoc)return;begin(st);}var s=st.lgc,a=age(st),p,id,h;if(a !==s.a){var o=s.a;s.a=a;if(ix(a)> ix(o))turn(st,a,o);}
+if(gold(st)){s.p=null;return;}p=s.p;if(p){var C=CH[p.id],gone=p.id==='dock'?!!(st.wkz&&st.wkz.ln):st.h >=p.h1;if(p.id==='gate'&&(!st.apoc||st.apoc.siege))gone=true;if(gone){settle(st,p.id,C.dflt,'them');S.mail(st,{kind:'info',title:C.t,body:C.them,data:{ph:1}});}return;}
+for(id in CH)if(!s.c[id]&&(h=T(function(){return CH[id].open(st);},0))){s.p={id:id,h0:st.h,h1:h};S.mail(st,{kind:'war',title:CH[id].t,body:CH[id].d + '\n\nWhat shall they do? You find it under What the ages remember. If you say nothing, your people will decide.',data:{ph:1,lgc:id}});return;}}
+REG.on('hourly',hour,'legacy.hour#1');
+if(S.wkz&&S.wkz.hooks&&S.wkz.hooks.launch)S.wkz.hooks.launch.push(function(st){var c=st.lgc&&st.lgc.c.dock;if(!c)return;S.mail(st,{kind:'info',title:'From the gangway',body:{aboard:'We count more people than we have beds. The children of the other side sleep between ours, and since yesterday nobody knows any more which is which. A boy asks every morning whether the moon has houses. We have started to say yes.',shelter:'They stood on your walls when the ship went up. Nobody cheered, and nobody went inside. An old man took off his hat and held it until the light was gone. Then somebody brought soup.',ashore:'We saw them for a long time from the window, smaller and smaller, still standing in a row. One of our own asked to have the window covered. Nobody did it.'}[c.k],data:{ph:1}});});
+function sum(st,k){var v=0;(st.lgc?st.lgc.L:[]).forEach(function(x){v +=x.b&&x.b[k]||0;});return Math.min(K.CAP,v);}
+function mul(st,k){return st&&st.lgc&&on(st)?1 + sum(st,k):1;}
+REG.wrap('playerArmyPower','legacy.playerArmyPower#1',function(next,st,troops,mode){var p=next(st,troops,mode);if(!st||!st.lgc)return p;p*=mul(st,mode==='def'?'def':'atk');if(mode==='def'&&st.lgc.c.gate&&st.lgc.c.gate.k==='shut'&&st.apoc&&!st.apoc.result)p*=1 + K.SHUT;return p;});
+if(S.prodRates)REG.wrap('prodRates','legacy.prodRates#1',function(next,st){var o=next.apply(this,[].slice.call(arguments,1)),f;if(!st||!st.lgc||!st.lgc.L.length||!o)return o;['gold','stone','iron'].forEach(function(k){f=sum(st,k);if(f&&o[k]> 0)o[k]=Math.round(o[k]*(1 + f));});f=sum(st,'food');if(f&&o.food > 0){o.food=Math.round(o.food*(1 + f));if(o.foodNet !=null)o.foodNet=o.food -(o.upkeep||0);}return o;});
+function choiceV(st){var p=pend(st),C=p&&CH[p.id];return C?{id:p.id,t:C.t,w:C.w,d:C.d,left:p.id==='dock'?0:Math.max(1,p.h1 - st.h),o:C.o.map(function(x){return{k:x.k,e:x.e,n:x.n,d:x.d};}),era:S.eras&&S.eras.idx?S.eras.idx(st):1}:null;}
+function view(st){if(!on(st)||!st.lgc)return{on:false,L:[],ages:[]};var s=st.lgc,i=ix(age(st)),NB={atk:'attack',def:'defense',food:'food',gold:'gold',stone:'stone',iron:'iron'};return{on:true,era:S.eras&&S.eras.idx?S.eras.idx(st):1,ask:choiceV(st),new:Math.max(0,s.L.length -(s.seen||0)),ages:AGES.map(function(a,j){return j < i||gold(st)?1:0;}),L:s.L.slice().reverse().map(function(x){return{id:x.id,age:x.age,an:(S.ages.get(x.age)||{}).n||'',t:x.t,d:x.d,b:Object.keys(x.b||{}).map(function(k){return '+' + Math.round(x.b[k]*100)+ '% ' + NB[k];})};}),c:Object.keys(s.c).map(function(id){return{id:id,k:s.c[id].k,by:s.c[id].by,t:CH[id].t,n:(CH[id].o.filter(function(o){return o.k===s.c[id].k;})[0]||{}).n};})};}
+if(S.paths&&Array.isArray(S.paths.side))S.paths.side.push(function(st){var p=pend(st),C=p&&CH[p.id];return C?{id:'lgc',n:C.t,why:'Somebody must decide, and everybody looks at you.',todo:p.id==='dock'?'Before the ship flies.':Math.max(1,p.h1 - st.h)+ ' hours are left.',go:{s:'legacy',p:{},label:'Decide'}}:null;});
+if(S.rtable&&S.rtable.add)S.rtable.add('legacy',function(st){var v=view(st);if(!v.on||!v.L.length&&!v.ask&&!v.c.length)return{l:'',n:0,x:0};return{l:v.ask?v.ask.t + '. They wait for your word.':v.L.length?v.L[0].t + '.':'Nothing yet.',n:v.ask||v.new?1:0};});
+REG.save('lgc',{v:VER,d:'Every age at war: what the ages handed on to each other, and the three choices (the gate, the beaten army, the families at the dock). Absent in a young world.'});
+S.legacy={on:on,view:view,mul:mul,open:pend,K:K,CH:CH,DEF:DEF,_:{REG:REG,hour:hour,settle:settle,gather:gather,sum:sum,begin:begin}};
+var DEV={lgAsk:function(st,a){var id=CH[a.id]?a.id:'gate';if(!st.lgc)begin(st);delete st.lgc.c[id];st.lgc.p={id:id,h0:st.h,h1:st.h + 48};return ok('The moment is here.');},lgPast:function(st,a){if(!st.lgc)begin(st);st.lgc.L=[];var M=a.good?{gate:'all',army:'home',dock:'aboard'}:{gate:'shut',army:'chain',dock:'ashore'},i;['gate','army'].forEach(function(k){if(ix(CH[k].age)< ix(age(st)))st.lgc.c[k]={k:M[k],h:st.h,by:'me'};});for(i=0;i < ix(age(st));i++)gather(st,AGES[i]);return ok(st.lgc.L.length + ' things remain.');}};
+Object.keys(DEV).forEach(function(n){REG.devOp(n,function(st,a){var r=DEV[n](st,a||{});W.clear();if(r.ok)st.dev=true;return r;});});
+if(S.dev){S.dev.registry=S.dev.registry||{};S.dev.registry.legacy=Object.keys(DEV);}
+if(S.devmenu&&S.devmenu.catalog)REG.wrap('devmenu.catalog','legacy.devmenu.catalog#1',function(next,st){var L=next.apply(null,[].slice.call(arguments,1))||[];if(!st||!on(st))return L;function It(op,t,s,a){return{id:op + JSON.stringify(a||{}),k:'trigger',t:t,s:s,op:op,a:a||{},ui:'legacy'};}return L.concat([{id:'legacy',n:'What the ages remember',d:'the three choices, the remains',items:[It('lgAsk','The gate','the last day of the Mist',{id:'gate'}),It('lgAsk','The beaten army','after the War of Empires',{id:'army'}),It('lgAsk','The families at the dock','the Final War',{id:'dock'}),It('lgPast','A gentle past','for the ages behind him',{good:1}),It('lgPast','A hard past','for the ages behind him',{good:0})]}]);});
 })(typeof Sim !=='undefined'?Sim:null);
 
 /* ===== sim/world/warmode_dev.js ===== */
@@ -100734,7 +101009,7 @@ S.relics={cfg:K,on:on,L:L,BY:BY,SETS:SETS,fact:fact,view:view,item:item,owner:ow
 'use strict';
 if(!S||!S.world||!S.world.market||!S.world._||!S.gearName||!S.gearFx||typeof G==='undefined'||!G.ITEMS)return;
 G.LW=G.LW||{};if(G.LW.THINGS===undefined)G.LW.THINGS=true;
-var W=S.world,I=W._,T=I.T,Y=W.market._,ok=Y.ok,no=Y.no,REG=S.reg.mod('things',{file:'sim/moon/things.js',after:['relics']}),K=REG.knobs('LWTHINGS',{P:0.3,HOUR:12,LOG:12,ARM:40,MAGIC:0.006});
+var W=S.world,I=W._,T=I.T,Y=W.market._,ok=Y.ok,no=Y.no,REG=S.reg.mod('things',{file:'sim/moon/things.js',after:['relics']}),K=REG.knobs('LWTHINGS',{P:0.3,HOUR:12,LOG:12,ARM:120,MAGIC:0.006});
 var SL=G.GEAR_SLOTS;
 var SHAPE={weapon:['Sword','Greatsword','Spear','Mace','Axe','Halberd','War Hammer','Bow','Crossbow','Saber','Glaive','Flail','Dagger','Staff','Trident','Scythe','Whip'],armor:['Hauberk','Breastplate','Scale Coat','Brigandine','Gambeson','Coat','Half Plate','Surcoat','Lamellar','Mantle','Jerkin','Harness','Cuirass','Tabard','Great Cloak','Ribbed Vest','Pilot Jacket'],helm:['Greathelm','Visor','Hood','Sallet','Kettle Hat','Horned Helm','Crested Helm','Mask','Coif','Tricorn','Circlet','Bascinet','Feathered Cap','Goggled Cap','Winged Helm','Skullcap','Turban'],mount:['Warhorse','Pony','Mule','Destrier','Elk','Great Hound','Ram','Camel','Boar','Ox','Gray Mare','Racing Horse','Bear','Moor Horse','Reindeer','Zebra','Glider'],banner:['Standard','Pennant','War Banner','Lantern','Streamer','Tapestry','Kite','Windsock','Guidon','Horn','Drum','Totem','Signal Mirror','Crested Pole','Bell','Ribbon Tree','Painted Shield']};
 var MAKE=[['Plain','Nothing about it is special, and it has never let anybody down.',0],['Mistbitten','It hung at a border for one winter. There is a gray edge on it that nobody can polish away.',0],['Drowned','It came up in a net. It is dry now, except in the morning.',0],['Brassbound','Somebody has repaired it with ship\'s brass and was proud of it.',1],['Thornwood','It has been mended with living wood, and in spring it has a leaf.',2],['Amber','There is a drop of old wax in it, and something very small in the wax.',3],['Cloudsilver','It weighs a little less than it should.',4],['Starglass','It was made from what fell down. It is warm on one side.',5],['Moonlit','It is easier to find at night than by day.',5]];
